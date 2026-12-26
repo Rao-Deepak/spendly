@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert, csrf_field %}
+
+{% block title %}{{ "Edit expense" if expense_id else "Add expense" }} — Spendly{% endblock %}
+
+{% macro field_error(name) %}
+{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+{% macro error_attributes(name) %}{% if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+
+{% block content %}
+
+<div class="page page--narrow">
+    <h1 class="page-title">{{ "Edit expense" if expense_id else "Add expense" }}</h1>
+
+    <div class="card">
+        {% if errors %}{{ alert("Please correct the highlighted fields.") }}{% endif %}
+
+        <form method="POST">
+            {{ csrf_field() }}
+            <div class="form-group">
+                <label for="amount">Amount (₹)</label>
+                <input type="text" inputmode="decimal" id="amount" name="amount" class="form-input form-input--large"
+                       placeholder="0.00" value="{{ values.amount }}" autocomplete="off"
+                       required{% if not expense_id %} autofocus{% endif %}{{ error_attributes("amount") }}>
+                {{ field_error("amount") }}
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="category">Category</label>
+                    <select id="category" name="category" class="form-input" required{{ error_attributes("category") }}>
+                        <option value="">Choose a category</option>
+                        {% for name in categories %}
+                        <option{% if name == values.category %} selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                    {{ field_error("category") }}
+                </div>
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" name="date" class="form-input"
+                           value="{{ values.date }}" max="{{ max_date }}" required{{ error_attributes("date") }}>
+                    {{ field_error("date") }}
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="description">Description <span class="optional">(optional)</span></label>
+                <input type="text" id="description" name="description" class="form-input"
+                       placeholder="What was it for?" value="{{ values.description or '' }}"
+                       maxlength="{{ max_description }}"{{ error_attributes("description") }}>
+                {{ field_error("description") }}
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ "Save changes" if expense_id else "Add expense" }}</button>
+                <a href="{{ url_for('expenses') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

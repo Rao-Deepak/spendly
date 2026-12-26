@@ -1,8 +1,23 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
 venv/
-expense_tracker.db
+
+# Databases and backups
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3
+backups/
+
+# Python
 __pycache__/
 *.pyc
 *.pyo
-.env
+.pytest_cache/
+
+# Editor and OS files
 .DS_Store
 .claude/plans/

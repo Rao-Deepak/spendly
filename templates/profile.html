@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert, csrf_field %}
+
+{% block title %}Profile — Spendly{% endblock %}
+
+{% block content %}
+
+<div class="page page--narrow">
+    <h1 class="page-title">Profile</h1>
+
+    <section class="card">
+        <h2 class="card-title">Account</h2>
+        <dl class="facts">
+            <div><dt>Email</dt><dd>{{ g.user.email }}</dd></div>
+            <div><dt>Member since</dt><dd>{{ g.user.created_at|nice_date }}</dd></div>
+            <div><dt>Expenses recorded</dt><dd>{{ summary.count }}</dd></div>
+            <div><dt>Total spent</dt><dd>{{ summary.total|inr }}</dd></div>
+        </dl>
+        {% if error_form == "name" %}{{ alert(error) }}{% endif %}
+        <form method="POST" action="{{ url_for('update_name') }}">
+            {{ csrf_field() }}
+            <div class="form-group">
+                <label for="name">Full name</label>
+                <input type="text" id="name" name="name" class="form-input" value="{{ request.form.get('name', g.user.name) }}"
+                       maxlength="{{ max_name_length }}" autocomplete="name" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Save name</button>
+        </form>
+    </section>
+
+    <section class="card" id="budget">
+        <h2 class="card-title">Monthly budget</h2>
+        <p class="card-note">Your dashboard compares each month's spending with this amount. Leave it empty for no budget.</p>
+        {% if error_form == "budget" %}{{ alert(error) }}{% endif %}
+        <form method="POST" action="{{ url_for('update_budget') }}">
+            {{ csrf_field() }}
+            <div class="form-group">
+                <label for="monthly_budget">Budget per month (₹)</label>
+                <input type="text" inputmode="decimal" id="monthly_budget" name="monthly_budget" class="form-input"
+                       placeholder="No budget" autocomplete="off"
+                       value="{{ request.form.get('monthly_budget', '%.2f' % budget if budget else '') }}">
+            </div>
+            <button type="submit" class="btn btn-primary">Save budget</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Change password</h2>
+        <p class="card-note">This signs you out on every other device.</p>
+        {% if error_form == "password" %}{{ alert(error) }}{% endif %}
+        <form method="POST" action="{{ url_for('update_password') }}">
+            {{ csrf_field() }}
+            <div class="form-group">
+                <label for="current_password">Current password</label>
+                <input type="password" id="current_password" name="current_password" class="form-input" autocomplete="current-password" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password">New password</label>
+                    <input type="password" id="password" name="password" class="form-input" placeholder="Min. {{ min_length }} characters"
+                           minlength="{{ min_length }}" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirm_password">Confirm new password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-input" autocomplete="new-password" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Change password</button>
+        </form>
+    </section>
+</div>
+
+{% endblock %}

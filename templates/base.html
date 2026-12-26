@@ -1,9 +1,12 @@
+{% from "_macros.html" import icon, csrf_field %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>{% block title %}Spendly{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -11,36 +14,69 @@
     {% block head %}{% endblock %}
 </head>
 <body>
+    <a href="#main" class="skip-link">Skip to content</a>
 
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Main">
         <div class="nav-inner">
             <a href="{{ url_for('landing') }}" class="nav-brand">
-                <span class="brand-icon">◈</span>
+                <span class="brand-icon" aria-hidden="true">◈</span>
                 <span class="brand-name">Spendly</span>
             </a>
-            <div class="nav-links">
+            <div class="nav-links" id="nav-links">
+                {% macro nav_link(endpoint, text, icon_name) %}
+                <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ icon(icon_name) }}{{ text }}</a>
+                {% endmacro %}
                 {% if g.user %}
-                <a href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a href="{{ url_for('logout') }}" class="nav-cta">Sign out</a>
+                {{ nav_link("dashboard", "Dashboard", "dashboard") }}
+                {{ nav_link("expenses", "Expenses", "list") }}
+                {{ nav_link("profile", "Profile", "user") }}
+                <a href="{{ url_for('add_expense') }}" class="nav-cta">{{ icon("plus") }}Add expense</a>
+                <form method="POST" action="{{ url_for('logout') }}">
+                    {{ csrf_field() }}
+                    <button type="submit" class="nav-button">Sign out</button>
+                </form>
                 {% else %}
                 <a href="{{ url_for('login') }}">Sign in</a>
                 <a href="{{ url_for('register') }}" class="nav-cta">Get started</a>
                 {% endif %}
             </div>
+            <button type="button" class="icon-button theme-toggle" id="theme-toggle" aria-label="Switch between light and dark mode" title="Switch between light and dark mode">
+                {{ icon("moon") }}{{ icon("sun") }}
+            </button>
+            <button type="button" class="icon-button menu-toggle" id="menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
+                {{ icon("menu") }}{{ icon("close") }}
+            </button>
         </div>
     </nav>
 
-    <main class="main-content">
+    <main class="main-content" id="main">
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="toasts" role="status">
+            {% for message in messages %}
+            <div class="toast">
+                {{ icon("check") }}
+                <span>{{ message }}</span>
+                <button type="button" class="toast-close" aria-label="Dismiss">{{ icon("close") }}</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 
     <footer class="footer">
         <div class="footer-inner">
-            <span class="brand-icon">◈</span>
-            <span class="footer-name">Spendly</span>
+            <div class="footer-brand">
+                <span class="brand-icon" aria-hidden="true">◈</span>
+                <span class="footer-name">Spendly</span>
+            </div>
             <p class="footer-copy">Track every rupee. Own your finances.</p>
-            <a href="{{ url_for('terms') }}">Terms and Conditions</a>
-            <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+            <div class="footer-links">
+                <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+                <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+            </div>
         </div>
     </footer>
 

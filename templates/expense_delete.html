@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, expense_summary %}
+
+{% block title %}Delete expense — Spendly{% endblock %}
+
+{% block content %}
+
+<div class="page page--narrow">
+    <h1 class="page-title">Delete this expense?</h1>
+
+    <div class="card">
+        <div class="delete-summary">
+            {{ expense_summary(expense, expense.category ~ " · " ~ expense.date|nice_date) }}
+            <span class="amount">{{ expense.amount|inr }}</span>
+        </div>
+        <p class="card-note">This can't be undone.</p>
+        <form method="POST" class="form-actions">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-danger">Delete expense</button>
+            <a href="{{ url_for('expenses') }}" class="btn btn-secondary">Keep it</a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

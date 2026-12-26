@@ -2,56 +2,13 @@
 
 {% block title %}Privacy Policy — Spendly{% endblock %}
 
-{% block head %}
-<style>
-    .legal { max-width: 800px; margin: 0 auto; padding: 5rem 2rem; }
-    .legal-header { text-align: center; margin-bottom: 2.5rem; }
-    .legal-title {
-        font-family: var(--font-display);
-        font-size: clamp(2rem, 4vw, 3rem);
-        line-height: 1.1;
-        letter-spacing: -0.02em;
-        color: var(--ink);
-        margin-bottom: 0.75rem;
-    }
-    .legal-updated { font-size: 0.9rem; color: var(--ink-muted); }
-    .legal-card {
-        background: var(--paper-card);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-md);
-        padding: 2.5rem;
-        color: var(--ink-muted);
-        line-height: 1.7;
-    }
-    .legal-card h2 {
-        font-family: var(--font-display);
-        font-size: 1.4rem;
-        line-height: 1.3;
-        color: var(--ink);
-        margin-bottom: 0.75rem;
-        margin-top: 2rem;
-        padding-top: 2rem;
-        border-top: 1px solid var(--border-soft);
-    }
-    .legal-card p + p, .legal-card ul, .legal-card ul + p { margin-top: 0.75rem; }
-    .legal-card ul { padding-left: 1.25rem; }
-    .legal-card li + li { margin-top: 0.35rem; }
-    .legal-card li::marker { color: var(--accent); }
-
-    @media (max-width: 600px) {
-        .legal { padding: 3rem 1rem; }
-        .legal-card { padding: 1.5rem; }
-    }
-</style>
-{% endblock %}
-
 {% block content %}
 
 <article class="legal">
     <header class="legal-header">
-        <div class="hero-badge">Legal</div>
+        <div class="badge">Legal</div>
         <h1 class="legal-title">Privacy Policy</h1>
-        <p class="legal-updated">Last updated: 25 December 2026</p>
+        <p class="legal-updated">Last updated: 26 December 2026</p>
     </header>
 
     <div class="legal-card">
@@ -64,7 +21,8 @@
         <p>We collect the information you give us when you use Spendly:</p>
         <ul>
             <li>Account details: your name, email address and password.</li>
-            <li>Expense details: the amounts, categories, dates and descriptions you enter.</li>
+            <li>Expense details: the amounts, categories, dates and descriptions you enter, and your monthly budget if you set one.</li>
+            <li>Failed sign-ins: the email address used, the IP address and the time. We use these to block repeated password guesses and delete them after a successful sign-in or once they are out of date.</li>
         </ul>
         <p>
             We do not ask for your bank login, card numbers or PINs. Please do
@@ -92,20 +50,33 @@
             not use anywhere else.
         </p>
 
-        <h2>4. Third Party Services</h2>
+        <h2>4. Cookies</h2>
+        <p>
+            Spendly uses one cookie to keep you signed in and protect its forms,
+            and one to remember whether you chose light or dark mode. We do not
+            use advertising or tracking cookies.
+        </p>
+
+        <h2>5. Third Party Services</h2>
         <p>
             Spendly loads its fonts from Google Fonts. When you open a page,
             your browser connects to Google's servers, which receive technical
             information such as your IP address. Google handles that
             information under its own privacy policy.
         </p>
-        <p>We do not share your expense details with Google Fonts.</p>
+        <p>
+            If you play the video on our home page, your browser also connects
+            to YouTube, which is run by Google.
+        </p>
+        <p>We do not share your expense details with either service.</p>
 
-        <h2>5. Contact Us</h2>
+        <h2>6. Contact Us</h2>
         <p>
             If you have a question about this policy, or want to access,
-            correct or delete your information, contact us at
-            [add contact email].
+            correct or delete your information, contact
+            {% if config.CONTACT_EMAIL %}us at
+            <a href="mailto:{{ config.CONTACT_EMAIL }}">{{ config.CONTACT_EMAIL }}</a>.
+            {%- else %}the person who runs this Spendly site.{% endif %}
         </p>
     </div>
 </article>

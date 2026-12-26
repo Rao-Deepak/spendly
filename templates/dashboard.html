@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import alert, expense_summary, icon %}
 
 {% block title %}Dashboard — Spendly{% endblock %}
 
@@ -8,39 +9,185 @@
 
 {% block content %}
 
-<section class="dashboard">
-    <h1 class="dashboard-title">Welcome, {{ g.user.name }}</h1>
-    <p class="dashboard-subtitle">{{ g.user.email }}</p>
-
-    <div class="dashboard-stats">
-        <div class="dashboard-card">
-            <span class="dashboard-label">Total spent</span>
-            <strong class="dashboard-value">₹{{ "{:,.2f}".format(total) }}</strong>
+<div class="page">
+    <header class="page-header">
+        <div>
+            <h1 class="page-title">Welcome, {{ g.user.name }}</h1>
+            <p class="page-subtitle">Here is where your money is going.</p>
         </div>
-        <div class="dashboard-card">
-            <span class="dashboard-label">Expenses</span>
-            <strong class="dashboard-value">{{ expenses|length }}</strong>
-        </div>
-    </div>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+    </header>
 
-    <div class="dashboard-card">
-        <h2 class="dashboard-heading">Your expenses</h2>
-        {% if expenses %}
-        <ul class="expense-list">
-            {% for expense in expenses %}
-            <li class="expense-item">
-                <div>
-                    <div class="expense-name">{{ expense.description or expense.category }}</div>
-                    <div class="expense-meta">{{ expense.category }} · {{ expense.date }}</div>
-                </div>
-                <span class="expense-amount">₹{{ "{:,.2f}".format(expense.amount) }}</span>
-            </li>
+    <section aria-label="Overview">
+        <dl class="overview">
+            {% for label, total in overview %}
+            <div class="card stat">
+                <dt>{{ label }}</dt>
+                <dd>{{ total|inr }}</dd>
+            </div>
             {% endfor %}
-        </ul>
+        </dl>
+
+        <div class="split">
+            <div class="card">
+                <h2 class="card-title">Monthly comparison</h2>
+                <p class="card-note">Total spent in each of the last six months</p>
+                <ul class="hbars">
+                    {% for day, total in months|reverse %}
+                    <li class="hbar{% if not loop.first %} hbar--quiet{% endif %}">
+                        <span class="hbar-label">{{ day.strftime("%b %Y") }}</span>
+                        <span class="hbar-track"><span class="hbar-fill" style="width: {{ (100 * total / months_top)|round(2) }}%"></span></span>
+                        <span class="hbar-value">{{ total|inr }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Budget for this month</h2>
+                {% if budget %}
+                {% set left = budget - month_spent %}
+                {% set used = 100 * month_spent / budget %}
+                <p class="card-note">{{ month_spent|inr }} spent of {{ budget|inr }}</p>
+                <div class="meter{% if left < 0 %} meter--over{% endif %}" role="img" aria-label="{{ used|round|int }}% of the budget used">
+                    <span style="width: {{ [used, 100]|min|round(2) }}%"></span>
+                </div>
+                <p class="budget-status{% if left < 0 %} budget-status--over{% endif %}">
+                    {% if left < 0 %}{{ icon("alert") }}{{ (-left)|inr }} over budget{% else %}{{ icon("check") }}{{ left|inr }} left{% endif %}
+                    <span>{{ used|round|int }}% used</span>
+                </p>
+                <a href="{{ url_for('profile') }}#budget" class="text-link">Change budget</a>
+                {% else %}
+                <p class="card-note">Set a monthly limit to see how your spending compares with it.</p>
+                <a href="{{ url_for('profile') }}#budget" class="btn btn-secondary">Set a budget</a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="explore" id="explore" aria-labelledby="explore-title">
+        <h2 class="section-title" id="explore-title">Explore your spending</h2>
+
+        {% if selected.error %}{{ alert(selected.error) }}{% endif %}
+
+        <div class="filters">
+            <nav class="pills" aria-label="Date range">
+                {% for key, label in periods.items() %}
+                <a href="{{ url_for('dashboard', period=key) }}#explore"{% if selected.key == key %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+            <form class="range-form" method="GET" action="{{ url_for('dashboard') }}#explore">
+                <input type="hidden" name="period" value="custom">
+                <label for="from">From</label>
+                <input type="date" id="from" name="from" class="form-input" value="{{ request.args.get('from') or selected.start.isoformat() }}" required>
+                <label for="to">to</label>
+                <input type="date" id="to" name="to" class="form-input" value="{{ request.args.get('to') or selected.end.isoformat() }}" required>
+                <button type="submit" class="btn btn-secondary">Apply</button>
+            </form>
+        </div>
+
+        <div class="card range-summary">
+            <div class="range-total">
+                <h3>{{ selected.label }}</h3>
+                <p class="hero-number">{{ summary.total|inr }}</p>
+                {% if selected.key != "custom" %}
+                <p class="card-note">{{ selected.start|nice_date }}{% if selected.start != selected.end %} – {{ selected.end|nice_date }}{% endif %}</p>
+                {% endif %}
+            </div>
+            <dl class="range-facts">
+                <div><dt>Transactions</dt><dd>{{ summary.count }}</dd></div>
+                <div><dt>Average per day</dt><dd>{{ daily_average|inr }}</dd></div>
+                {% if comparison %}
+                <div>
+                    <dt>{{ comparison.start|nice_date }}{% if comparison.start != comparison.end %} – {{ comparison.end|nice_date }}{% endif %}</dt>
+                    <dd>{{ comparison.total|inr }}
+                        {% set change = summary.total - comparison.total %}
+                        <small>{% if change|round(2) == 0 %}No change since then{% else %}{{ change|abs|inr }} {{ "more" if change > 0 else "less" }} now{% endif %}</small>
+                    </dd>
+                </div>
+                {% endif %}
+            </dl>
+        </div>
+
+        {% if summary.count %}
+        {% set has_trend = trend.buckets|length > 1 %}
+        <div class="{{ 'split' if has_trend }}">
+            {% if has_trend %}
+            <div class="card">
+                <h3 class="card-title">Spending trend</h3>
+                <div class="columns-chart" aria-hidden="true">
+                    <div class="chart-plot">
+                        {% for tick in trend.ticks %}
+                        <div class="chart-tick" style="bottom: {{ (100 * tick / trend.top)|round(2) }}%"><span>{{ tick|inr_short }}</span></div>
+                        {% endfor %}
+                        <div class="chart-columns">
+                            {% for bucket in trend.buckets %}
+                            <div class="chart-column">
+                                <div class="chart-bar" style="height: {{ (100 * bucket.total / trend.top)|round(2) }}%"></div>
+                                <div class="chart-tip{% if loop.index0 < loop.length / 3 %} chart-tip--start{% elif loop.index0 >= 2 * loop.length / 3 %} chart-tip--end{% endif %}">
+                                    <strong>{{ bucket.total|inr }}</strong>
+                                    {{ bucket.start|nice_date }}{% if bucket.start != bucket.end %} – {{ bucket.end|nice_date }}{% endif %}
+                                </div>
+                                {% if loop.index0 % trend.label_every == 0 %}<span class="chart-label">{{ bucket.label }}</span>{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <details class="chart-table">
+                    <summary>Show as a table</summary>
+                    <table>
+                        <thead><tr><th scope="col">Dates</th><th scope="col">Spent</th></tr></thead>
+                        <tbody>
+                            {% for bucket in trend.buckets if bucket.total %}
+                            <tr>
+                                <td>{{ bucket.start|nice_date }}{% if bucket.start != bucket.end %} – {{ bucket.end|nice_date }}{% endif %}</td>
+                                <td>{{ bucket.total|inr }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </details>
+            </div>
+            {% endif %}
+
+            <div class="card">
+                <h3 class="card-title">By category</h3>
+                <ul class="hbars">
+                    {% for row in categories %}
+                    <li class="hbar">
+                        <span class="hbar-label">{{ icon(row.category) }}{{ row.category }}</span>
+                        <span class="hbar-track"><span class="hbar-fill" style="width: {{ (100 * row.total / categories[0].total)|round(2) }}%"></span></span>
+                        <span class="hbar-value">{{ row.total|inr }}<small>{{ (100 * row.total / summary.total)|round|int }}%</small></span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Recent transactions</h3>
+                <a class="text-link" href="{{ url_for('expenses', **({'period': 'custom', 'from': selected.start, 'to': selected.end} if selected.key == 'custom' else {'period': selected.key})) }}">View all {{ summary.count }}</a>
+            </div>
+            <ul class="entries">
+                {% for expense in transactions %}
+                <li>
+                    {{ expense_summary(expense, expense.category ~ " · " ~ expense.date|nice_date) }}
+                    <span class="amount">{{ expense.amount|inr }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
         {% else %}
-        <p class="dashboard-subtitle">No expenses yet.</p>
+        <div class="card empty">
+            <span class="empty-icon">{{ icon("chart") }}</span>
+            <h3>No expenses in this range</h3>
+            <p>Add an expense, or choose different dates.</p>
+            <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+        </div>
         {% endif %}
-    </div>
-</section>
+    </section>
+</div>
 
 {% endblock %}

@@ -1,0 +1,71 @@
+/* ------------------------------------------------------------------ */
+/* Expense list (loaded only by expenses.html)                         */
+/* ------------------------------------------------------------------ */
+
+.filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.filter-form > div { flex: 1 1 9rem; }
+.filter-form > .filter-search { flex: 2 1 15rem; }
+.filter-form > .filter-actions { flex: 0 0 auto; display: flex; gap: 0.5rem; }
+
+.table-card { padding: 0.25rem 1.5rem; }
+
+.expense-table { width: 100%; border-collapse: collapse; }
+
+.expense-table th {
+    padding: 0.85rem 0.75rem;
+    color: var(--ink-muted);
+    font-size: 0.825rem;
+    font-weight: 500;
+    text-align: left;
+}
+
+.expense-table td { padding: 0.75rem; border-top: 1px solid var(--border-soft); }
+.expense-table :is(th, td):first-child { padding-left: 0; }
+.expense-table :is(th, td):last-child { padding-right: 0; }
+.expense-table .numeric { text-align: right; }
+
+.cell-date { color: var(--ink-muted); font-size: 0.9rem; white-space: nowrap; }
+.cell-actions { width: 1%; text-align: right; white-space: nowrap; }
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    color: var(--ink-muted);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+    .filter-form > div { flex: 1 1 7rem; }
+    .filter-form > .filter-search { flex: 1 1 100%; }
+    .filter-form > .filter-actions { flex: 1 1 100%; }
+    .filter-actions .btn { flex: 1; }
+
+    /* Each row becomes a small card: name and amount, then date and actions */
+    .table-card { padding: 0 1.15rem; }
+    .expense-table, .expense-table tbody { display: block; }
+    .expense-table thead { display: none; }
+
+    .expense-table tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        padding: 0.85rem 0;
+    }
+
+    .expense-table tr + tr { border-top: 1px solid var(--border-soft); }
+    .expense-table td { width: auto; padding: 0; border: 0; }
+    .expense-table .cell-amount { order: 1; }
+    .expense-table .cell-date { order: 2; padding-left: 3.25rem; }
+    .expense-table .cell-actions { order: 3; }
+}

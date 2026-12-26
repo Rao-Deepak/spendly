@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}{{ error.name }} — Spendly{% endblock %}
+
+{% block content %}
+
+<section class="message-page">
+    <p class="badge">Error {{ error.code }}</p>
+    <h1 class="page-title">
+        {%- if error.code == 404 %}We can't find that page
+        {%- elif error.code >= 500 %}Something went wrong
+        {%- else %}{{ error.name }}{% endif -%}
+    </h1>
+    <p class="page-subtitle">
+        {%- if error.code == 404 %}It may have been moved or deleted, or the address may be wrong.
+        {%- elif error.code >= 500 %}This is a problem on our side. Please try again in a moment.
+        {%- else %}{{ error.description }}{% endif -%}
+    </p>
+    <a href="{{ url_for('dashboard' if g.user else 'landing') }}" class="btn btn-primary">
+        {{ "Go to your dashboard" if g.user else "Go to the home page" }}
+    </a>
+</section>
+
+{% endblock %}

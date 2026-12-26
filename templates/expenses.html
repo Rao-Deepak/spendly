@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert, expense_summary, icon %}
+
+{% block title %}Expenses — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/expenses.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="page">
+    <header class="page-header">
+        <div>
+            <h1 class="page-title">Expenses</h1>
+            <p class="page-subtitle">
+                {{ summary.count }} {{ "expense" if summary.count == 1 else "expenses" }}{% if filtered %} found{% endif %}, {{ summary.total|inr }} in total
+            </p>
+        </div>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+    </header>
+
+    {% if selected.error %}{{ alert(selected.error) }}{% endif %}
+
+    <form class="card filter-form" method="GET" action="{{ url_for('expenses') }}">
+        <div class="filter-search">
+            <label for="q">Search</label>
+            <input type="search" id="q" name="q" class="form-input" value="{{ query.q }}" placeholder="Description or category" maxlength="200">
+        </div>
+        <div>
+            <label for="category">Category</label>
+            <select id="category" name="category" class="form-input">
+                <option value="">All categories</option>
+                {% for name in categories %}
+                <option{% if name == query.category %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% set period = "custom" if selected.error else selected.key %}
+        <div>
+            <label for="period">Dates</label>
+            <select id="period" name="period" class="form-input">
+                {% for key, label in periods.items() %}
+                <option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+                <option value="custom"{% if period == "custom" %} selected{% endif %}>Custom range</option>
+            </select>
+        </div>
+        <div class="custom-date">
+            <label for="from">From</label>
+            <input type="date" id="from" name="from" class="form-input" value="{{ request.args.get('from', '') }}">
+        </div>
+        <div class="custom-date">
+            <label for="to">To</label>
+            <input type="date" id="to" name="to" class="form-input" value="{{ request.args.get('to', '') }}">
+        </div>
+        <div>
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sort" class="form-input">
+                {% for key, label in [("newest", "Newest first"), ("oldest", "Oldest first"), ("highest", "Highest amount"), ("lowest", "Lowest amount")] %}
+                <option value="{{ key }}"{% if key == query.sort %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            {% if filtered or query.sort != "newest" %}<a href="{{ url_for('expenses') }}" class="btn btn-secondary">Clear</a>{% endif %}
+        </div>
+    </form>
+
+    {% if expenses %}
+    <div class="card table-card">
+        <table class="expense-table">
+            <thead>
+                <tr>
+                    <th scope="col">Expense</th>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="numeric">Amount</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for expense in expenses %}
+                {% set name = expense.description or expense.category %}
+                <tr>
+                    <td class="cell-expense">{{ expense_summary(expense, expense.category) }}</td>
+                    <td class="cell-date">{{ expense.date|nice_date }}</td>
+                    <td class="cell-amount numeric amount">{{ expense.amount|inr }}</td>
+                    <td class="cell-actions">
+                        <a href="{{ url_for('edit_expense', id=expense.id) }}" class="icon-button" aria-label="Edit {{ name }}" title="Edit">{{ icon("edit") }}</a>
+                        <a href="{{ url_for('delete_expense', id=expense.id) }}" class="icon-button icon-button--danger" aria-label="Delete {{ name }}" title="Delete">{{ icon("trash") }}</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pages > 1 %}
+    <nav class="pagination" aria-label="Pages">
+        {% if page > 1 %}<a class="btn btn-secondary" href="{{ url_for('expenses', page=page - 1, **query) }}">Previous</a>{% endif %}
+        <span>Page {{ page }} of {{ pages }}</span>
+        {% if page < pages %}<a class="btn btn-secondary" href="{{ url_for('expenses', page=page + 1, **query) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% elif filtered %}
+    <div class="card empty">
+        <span class="empty-icon">{{ icon("list") }}</span>
+        <h2>No matching expenses</h2>
+        <p>Try a different search, category or date range.</p>
+        <a href="{{ url_for('expenses') }}" class="btn btn-secondary">Clear filters</a>
+    </div>
+    {% else %}
+    <div class="card empty">
+        <span class="empty-icon">{{ icon("list") }}</span>
+        <h2>No expenses yet</h2>
+        <p>Add your first expense and it will appear here.</p>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
