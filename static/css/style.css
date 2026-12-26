@@ -314,6 +314,7 @@ button { font: inherit; }
 }
 
 .text-link { color: var(--accent); font-size: 0.9rem; font-weight: 500; }
+.back-link { margin-top: 1rem; }
 .text-link:hover { text-decoration: underline; }
 
 .badge {
@@ -559,7 +560,23 @@ label {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
 }
+
+.feature-card:is(:hover, :focus-visible) {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-raised);
+    transform: translateY(-3px);
+}
+
+.feature-more { margin-top: auto; padding-top: 1.25rem; color: var(--accent); font-size: 0.95rem; font-weight: 600; }
+.feature-more b { display: inline-block; transition: transform 0.2s; }
+.feature-card:is(:hover, :focus-visible) .feature-more b { transform: translateX(4px); }
 
 .feature-icon {
     display: inline-flex;
@@ -704,9 +721,6 @@ label {
 
 @media (max-width: 900px) {
     .features-inner { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 780px) {
     .navbar { padding: 0 1rem; }
     .menu-toggle { display: inline-flex; }
     .nav-links { display: none; }

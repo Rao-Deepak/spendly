@@ -52,10 +52,16 @@ def init_db():
                 date        TEXT NOT NULL,
                 description TEXT,
                 created_at  TEXT DEFAULT (datetime('now')),
+                title       TEXT,
                 FOREIGN KEY (user_id) REFERENCES users (id)
             )
             """
         )
+        # Databases from before titles existed. Old expenses keep a NULL title
+        # and are listed by their description or category instead.
+        columns = [row["name"] for row in conn.execute("PRAGMA table_info(expenses)")]
+        if "title" not in columns:
+            conn.execute("ALTER TABLE expenses ADD COLUMN title TEXT")
         # Failed logins only; see record_failed_login().
         conn.execute(
             """
@@ -188,6 +194,7 @@ _EXPENSE_FILTER = """
       AND (:end IS NULL OR date <= :end)
       AND (:category IS NULL OR category = :category)
       AND (:pattern IS NULL
+           OR title LIKE :pattern ESCAPE '!'
            OR description LIKE :pattern ESCAPE '!'
            OR category LIKE :pattern ESCAPE '!')
 """
@@ -232,24 +239,24 @@ def summarize_expenses(user_id, start=None, end=None, category=None, search=None
         ).fetchone()
 
 
-def get_category_totals(user_id, start, end):
-    """Return (category, count, total) rows for a range, largest total first."""
+def get_category_totals(user_id, start=None, end=None, category=None, search=None):
+    """Return (category, count, total) rows, largest total first."""
     with closing(get_db()) as conn:
         return conn.execute(
             "SELECT category, COUNT(*) AS count, SUM(amount) AS total "
-            "FROM expenses WHERE user_id = ? AND date BETWEEN ? AND ? "
-            "GROUP BY category ORDER BY total DESC, category",
-            (user_id, start, end),
+            "FROM expenses" + _EXPENSE_FILTER
+            + " GROUP BY category ORDER BY total DESC, category",
+            _filter_params(user_id, start, end, category, search),
         ).fetchall()
 
 
-def get_daily_totals(user_id, start, end):
-    """Return (date, total) rows for the days in a range that have expenses."""
+def get_daily_totals(user_id, start=None, end=None, category=None, search=None):
+    """Return (date, total) rows for the days that have matching expenses."""
     with closing(get_db()) as conn:
         return conn.execute(
-            "SELECT date, SUM(amount) AS total FROM expenses "
-            "WHERE user_id = ? AND date BETWEEN ? AND ? GROUP BY date",
-            (user_id, start, end),
+            "SELECT date, SUM(amount) AS total FROM expenses"
+            + _EXPENSE_FILTER + " GROUP BY date ORDER BY date",
+            _filter_params(user_id, start, end, category, search),
         ).fetchall()
 
 
@@ -262,23 +269,24 @@ def get_expense(user_id, expense_id):
         ).fetchone()
 
 
-def create_expense(user_id, amount, category, date, description):
+def create_expense(user_id, amount, category, date, description, title=None):
     """Insert an expense and return its id."""
     with closing(get_db()) as conn, conn:
         return conn.execute(
-            "INSERT INTO expenses (user_id, amount, category, date, description) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (user_id, amount, category, date, description),
+            "INSERT INTO expenses "
+            "(user_id, amount, category, date, description, title) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, amount, category, date, description, title),
         ).lastrowid
 
 
-def update_expense(user_id, expense_id, amount, category, date, description):
+def update_expense(user_id, expense_id, amount, category, date, description, title):
     """Update one of the user's expenses. Return False if it isn't theirs."""
     with closing(get_db()) as conn, conn:
         return conn.execute(
             "UPDATE expenses SET amount = ?, category = ?, date = ?, "
-            "description = ? WHERE id = ? AND user_id = ?",
-            (amount, category, date, description, expense_id, user_id),
+            "description = ?, title = ? WHERE id = ? AND user_id = ?",
+            (amount, category, date, description, title, expense_id, user_id),
         ).rowcount == 1
 
 
@@ -353,12 +361,12 @@ def seed_db():
                 amount,
                 category,
                 today.replace(day=1 + i * (today.day - 1) // last).isoformat(),
-                description,
+                title,
             )
-            for i, (amount, category, description) in enumerate(samples)
+            for i, (amount, category, title) in enumerate(samples)
         ]
         conn.executemany(
-            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "INSERT INTO expenses (user_id, amount, category, date, title) "
             "VALUES (?, ?, ?, ?, ?)",
             rows,
         )

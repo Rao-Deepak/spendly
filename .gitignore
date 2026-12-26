@@ -3,19 +3,22 @@
 .env.*
 !.env.example
 venv/
+.venv/
 
 # Databases and backups
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
+*.sqlite
 *.sqlite3
+*.bak
 backups/
+database_backups/
 
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 .pytest_cache/
 
 # Editor and OS files

@@ -1,0 +1,210 @@
+{# The sections opened by the three links in the landing page's hero.
+   CSS shows the one that the address points to (/#track), so the Back button
+   closes it and the budget form can return to it. #}
+{% from "_macros.html" import alert, budget_meter, category_bars, column_chart, csrf_field, expense_summary, icon %}
+
+{% macro panel_header(id, title, text) %}
+<header class="panel-header">
+    <div>
+        <h2 class="section-title" id="{{ id }}-title">{{ title }}</h2>
+        <p>{{ text }}</p>
+    </div>
+    <a href="#features" class="btn btn-secondary">{{ icon("close") }}Close</a>
+</header>
+{% endmacro %}
+
+{% macro sign_in_prompt(text) %}
+<div class="panel-actions">
+    <p>{{ text }}</p>
+    <a href="{{ url_for('register') }}" class="btn btn-primary">Create free account</a>
+    <a href="{{ url_for('login') }}" class="btn btn-secondary">Sign in</a>
+</div>
+{% endmacro %}
+
+{% macro practice_row(expense) %}
+<li data-amount="{{ expense.amount }}" data-category="{{ expense.category }}">
+    {{ expense_summary(expense, expense.category) }}
+    <span class="amount">{{ expense.amount|inr }}</span>
+    <span class="practice-buttons">
+        <button type="button" class="icon-button" data-action="edit" title="Edit" aria-label="Edit {{ expense.description }}">{{ icon("edit") }}</button>
+        <button type="button" class="icon-button icon-button--danger" data-action="delete" title="Delete" aria-label="Delete {{ expense.description }}">{{ icon("trash") }}</button>
+    </span>
+</li>
+{% endmacro %}
+
+<div class="panels">
+<section class="panel" id="track" aria-labelledby="track-title" tabindex="-1">
+    {{ panel_header("track", "Track expenses easily", "Record what you spent, fix it if it's wrong, delete it if it's not needed. Try it here first.") }}
+
+    <ol class="track-steps">
+        <li><strong>{{ icon("plus") }}Add</strong> Enter an amount and pick a category. The date and a short description complete it.</li>
+        <li><strong>{{ icon("edit") }}Edit</strong> Every expense has a pencil button. Change any detail and save.</li>
+        <li><strong>{{ icon("trash") }}Delete</strong> Remove an expense with the bin button. Spendly asks before it deletes a real one.</li>
+    </ol>
+
+    <div class="split split--even">
+        <form class="card" id="practice-form" novalidate>
+            <h3 class="card-title" id="practice-form-title">Add a practice expense</h3>
+            <p class="card-note">This is a demonstration. Nothing here is saved to an account.</p>
+            <div class="form-group">
+                <label for="practice-amount">Amount (₹)</label>
+                <input type="text" inputmode="decimal" id="practice-amount" class="form-input" placeholder="0.00" autocomplete="off" aria-describedby="practice-error">
+                <p class="field-error" id="practice-error" role="alert" hidden></p>
+            </div>
+            <fieldset class="form-group chips">
+                <legend>Category</legend>
+                {% for name in categories %}
+                <label><input type="radio" class="visually-hidden" name="practice-category" value="{{ name }}"{% if loop.first %} checked{% endif %}>{{ icon(name) }}{{ name }}</label>
+                {% endfor %}
+            </fieldset>
+            <div class="form-group">
+                <label for="practice-description">Description <span class="optional">(optional)</span></label>
+                <input type="text" id="practice-description" class="form-input" maxlength="200" placeholder="Lunch with a friend" autocomplete="off">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="practice-save">Add to list</button>
+                <button type="button" class="btn btn-secondary" id="practice-cancel" hidden>Cancel</button>
+            </div>
+        </form>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Practice list</h3>
+                <span class="amount" id="practice-total">₹1,625.00</span>
+            </div>
+            <p class="card-note" id="practice-status" role="status">Your saved expenses appear in a list like this one.</p>
+            <ul class="entries" id="practice-list">
+                {% for amount, category, description in [(250, "Food", "Vegetable market"), (75, "Transport", "Auto to the station"), (1300, "Bills", "Electricity bill")] %}
+                {{ practice_row({"amount": amount, "category": category, "description": description}) }}
+                {% endfor %}
+            </ul>
+            <template id="practice-row">{{ practice_row({"amount": 0, "category": "Other", "description": ""}) }}</template>
+        </div>
+    </div>
+
+    {% if g.user %}
+    <div class="panel-actions">
+        <p>Ready to record a real one?</p>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+        <a href="{{ url_for('expenses') }}" class="btn btn-secondary">View my expenses</a>
+    </div>
+    {% else %}
+    {{ sign_in_prompt("Create an account or sign in to save real expenses.") }}
+    {% endif %}
+</section>
+
+<section class="panel" id="insights" aria-labelledby="insights-title" tabindex="-1">
+    {{ panel_header("insights", "Get spending insights", "See where your money goes, and how it changes from day to day, week to week and month to month.") }}
+
+    {% if g.user and not insights[-1].total %}
+    <div class="card empty">
+        <span class="empty-icon">{{ icon("chart") }}</span>
+        <h3>No expenses in the last six months</h3>
+        <p>Add an expense and your insights will appear here.</p>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
+    </div>
+    {% else %}
+    <div class="insights-bar">
+        <fieldset class="chips">
+            <legend class="visually-hidden">Show spending by</legend>
+            {% for view in insights %}
+            <label><input type="radio" class="visually-hidden" name="insight-view" id="view-{{ loop.index }}"{% if loop.first %} checked{% endif %}>{{ view.name }}</label>
+            {% endfor %}
+        </fieldset>
+        {% if g.user %}
+        <p>Based on the expenses in your account</p>
+        {% else %}
+        <p><strong class="sample-label">Sample data</strong> Made-up figures, not a real person's spending</p>
+        {% endif %}
+    </div>
+
+    {% for view in insights %}
+    <div class="insight-view insight-view--{{ loop.index }}">
+        <dl class="panel-facts">
+            {% for label, total in view.facts %}
+            <div class="card stat"><dt>{{ label }}</dt><dd>{{ total|inr }}</dd></div>
+            {% endfor %}
+        </dl>
+        {% if view.total %}
+        <div class="split">
+            <div class="card">
+                <h3 class="card-title">{{ view.name }} spending trend</h3>
+                {{ column_chart(view.trend) }}
+            </div>
+            <div class="card">
+                <h3 class="card-title">By category</h3>
+                <p class="card-note">{{ view.facts[-1][0] }}</p>
+                {{ category_bars(view.categories, view.total) }}
+            </div>
+        </div>
+        {% else %}
+        <p class="card insight-none">Nothing spent in this time. Choose a longer view above.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if g.user %}
+    <div class="panel-actions">
+        <p>The dashboard has more periods, custom dates and your recent transactions.</p>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-primary">{{ icon("dashboard") }}Open my dashboard</a>
+    </div>
+    {% else %}
+    {{ sign_in_prompt("Your own dashboard shows this for your real expenses.") }}
+    {% endif %}
+</section>
+
+<section class="panel" id="budget" aria-labelledby="budget-title" tabindex="-1">
+    {{ panel_header("budget", "Stay on budget", "Set a limit for the month. Spendly compares your spending with it and warns you from 80%.") }}
+
+    {% if g.user %}
+    <div class="split split--even">
+        <form class="card" method="POST" action="{{ url_for('update_budget') }}#budget">
+            <h3 class="card-title">Your monthly budget</h3>
+            <p class="card-note">It applies to every month until you change it. Only you can see it. Leave it empty for no budget.</p>
+            {% if budget_error %}{{ alert(budget_error) }}{% endif %}
+            {{ csrf_field() }}
+            <input type="hidden" name="page" value="landing">
+            <div class="form-group">
+                <label for="monthly_budget">Budget per month (₹)</label>
+                <input type="text" inputmode="decimal" id="monthly_budget" name="monthly_budget" class="form-input"
+                       placeholder="No budget" autocomplete="off"
+                       value="{{ request.form.get('monthly_budget', '%.2f' % budget if budget else '') }}">
+            </div>
+            <button type="submit" class="btn btn-primary">Save budget</button>
+        </form>
+
+        <div class="card">
+            <h3 class="card-title">{{ month }}</h3>
+            {% if budget %}
+            {{ budget_meter(budget, month_spent) }}
+            <dl class="budget-facts">
+                <div><dt>Monthly budget</dt><dd>{{ budget|inr }}</dd></div>
+                <div><dt>Spent so far</dt><dd>{{ month_spent|inr }}</dd></div>
+                <div><dt>Remaining</dt><dd>{{ (budget - month_spent)|inr }}</dd></div>
+            </dl>
+            {% else %}
+            <p class="card-note">You have spent {{ month_spent|inr }} this month. Save a budget to see how much is left.</p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="panel-actions">
+        <p>Your budget also appears on the dashboard.</p>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">{{ icon("dashboard") }}Open my dashboard</a>
+    </div>
+    {% else %}
+    <div class="insights-bar">
+        <p><strong class="sample-label">Sample data</strong> What a ₹15,000 budget looks like as the month goes on</p>
+    </div>
+    <div class="budget-samples">
+        {% for title, spent in [("On track", 8200), ("Getting close", 13100), ("Over budget", 16400)] %}
+        <div class="card">
+            <h3 class="card-title">{{ title }}</h3>
+            {{ budget_meter(15000, spent) }}
+        </div>
+        {% endfor %}
+    </div>
+    {{ sign_in_prompt("Create an account or sign in to set your own budget.") }}
+    {% endif %}
+</section>
+</div>

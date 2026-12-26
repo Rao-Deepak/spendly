@@ -1,4 +1,5 @@
 import re
+from contextlib import closing
 from datetime import date, timedelta
 
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from database import db
 from periods import today
 
-FORM = dict(amount="250.50", category="Food", date="2026-05-10", description="Lunch")
+FORM = dict(title="Canteen", amount="250.50", category="Food", date="2026-05-10", description="Lunch")
 
 
 def rows(user):
@@ -22,16 +23,17 @@ def test_add_edit_and_delete(user):
     assert response.location == "/expenses"
     assert rows(user) == [(250.5, "Food", "2026-05-10", "Lunch")]
     page = user.get("/expenses").text
-    assert "Lunch" in page and "₹250.50" in page and "Added ₹250.50 for Food." in page
+    assert listed(user) == ["Canteen"] and "Lunch" in page and "₹250.50" in page and "Added ₹250.50 for Food." in page
 
     id = db.get_expenses(user.user_id)[0]["id"]
     form = user.get(f"/expenses/{id}/edit").text
-    assert 'value="250.50"' in form and 'value="Lunch"' in form
+    assert 'value="Canteen"' in form and 'value="250.50"' in form and 'value="Lunch"' in form
     assert "<option selected>Food</option>" in form
-    changed = dict(amount="1,300", category="Bills", date="2026-05-11", description="")
+    changed = dict(title="Rent", amount="1,300", category="Bills", date="2026-05-11", description="")
     assert user.post(f"/expenses/{id}/edit", **changed).location == "/expenses"
     assert rows(user) == [(1300.0, "Bills", "2026-05-11", None)]
 
+    assert listed(user) == ["Rent"]
     assert "Delete this expense?" in user.get(f"/expenses/{id}/delete").text
     assert len(rows(user)) == 1  # GET only asks
     assert user.post(f"/expenses/{id}/delete").location == "/expenses"
@@ -40,6 +42,8 @@ def test_add_edit_and_delete(user):
 
 
 @pytest.mark.parametrize("change, message", [
+    ({"title": " "}, "Enter a title."),
+    ({"title": "x" * 101}, "100 characters"),
     ({"amount": ""}, "Enter an amount"),
     ({"amount": "abc"}, "Enter an amount"),
     ({"amount": "0"}, "more than zero"),
@@ -80,7 +84,7 @@ def test_users_cannot_reach_each_others_expenses(user, other_user):
         assert other_user.get(f"/expenses/{id}/{action}").status_code == 404
         assert other_user.post(f"/expenses/{id}/{action}", **FORM).status_code == 404
     # The helpers check ownership themselves too.
-    assert not db.update_expense(other_user.user_id, id, 1, "Food", "2026-05-01", None)
+    assert not db.update_expense(other_user.user_id, id, 1, "Food", "2026-05-01", None, "Mine")
     assert not db.delete_expense(other_user.user_id, id)
     assert rows(user) == [(99.0, "Food", "2026-05-01", "Private gift")]
 
@@ -119,6 +123,34 @@ def test_search_filter_and_sort(user, fixed_today):
     assert "No matching expenses" in user.get("/expenses?q=zebra").text
 
 
+def search_box(browser, query=""):
+    """Return the search field's tag and the value the server put in it."""
+    tag = re.search(r'<input[^>]*name="q"[^>]*>', browser.get("/expenses" + query).text)[0]
+    return tag, re.search(r'value="([^"]*)"', tag)[1]
+
+
+def test_search_field_only_holds_the_submitted_search(user):
+    add(user, 100, "2026-05-14", "Food", "Tea")
+    tag, value = search_box(user)
+    assert value == ""
+    assert 'placeholder="Search expenses..."' in tag
+    assert 'autocomplete="off"' in tag  # no suggestions from other sites' "q" fields
+
+    # A search stays in place alongside the filters, and isn't remembered afterwards.
+    assert search_box(user, "?q=tea&category=Food&period=all&sort=highest")[1] == "tea"
+    assert search_box(user)[1] == ""
+
+
+def test_empty_search_shows_everything_the_filters_match(user):
+    add(user, 100, "2026-05-14", "Food", "Tea")
+    add(user, 300, "2026-05-01", "Bills", "Water")
+    add(user, 200, "2026-04-30", "Food", "Dinner")
+    assert listed(user, "?q=&category=&period=all&sort=newest") == ["Tea", "Water", "Dinner"]
+    assert listed(user, "?q=tea&category=Food&period=all&sort=highest") == ["Tea"]
+    assert listed(user, "?q=&category=Food&period=all&sort=highest") == ["Dinner", "Tea"]
+    assert listed(user, "?q=%20%20&category=Food&period=all&sort=lowest") == ["Tea", "Dinner"]
+
+
 def test_unusable_custom_ranges_are_explained(user):
     for url in ("/expenses", "/dashboard"):
         assert "on or before" in user.get(url + "?period=custom&from=2026-02-02&to=2026-02-01").text
@@ -145,3 +177,53 @@ def test_descriptions_are_escaped(user):
     for page in ("/expenses", "/dashboard?period=all"):
         text = user.get(page).text
         assert "<script>alert" not in text and "&lt;script&gt;alert" in text
+
+
+def test_expenses_without_a_title_are_still_named_and_editable(user):
+    id = add(user, 5, "2026-05-01", description="Old lunch")
+    add(user, 6, "2026-04-01", "Bills")
+    assert listed(user) == ["Old lunch", "Bills"]
+    assert 'name="title" class="form-input"' in user.get(f"/expenses/{id}/edit").text
+    assert re.search(r'name="title"[^>]*value="Old lunch"', user.get(f"/expenses/{id}/edit").text)
+
+
+def test_titles_are_added_to_an_older_database(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "old.db")
+    db.init_db()
+    with closing(db.get_db()) as conn, conn:
+        conn.execute("ALTER TABLE expenses DROP COLUMN title")
+        conn.execute("INSERT INTO users (id, name, email, password_hash) VALUES (1, 'a', 'b', 'c')")
+        conn.execute("INSERT INTO expenses (user_id, amount, category, date, description) "
+                     "VALUES (1, 9, 'Food', '2026-05-01', 'Kept')")
+    db.init_db()
+    db.init_db()
+    row = db.get_expenses(1)[0]
+    assert (row["amount"], row["description"], row["title"]) == (9, "Kept", None)
+
+
+def breakdown(page):
+    return dict(re.findall(r'hbar-label"><svg.*?</svg>([^<]+)</span>.*?hbar-value">(₹[\d,.]+)', page, re.S))
+
+
+def test_filters_drive_the_list_total_breakdown_and_chart(user, other_user, fixed_today):
+    add(user, 100, "2026-04-02", "Food", "Tea")
+    add(user, 50, "2026-04-20", "Food", "Tea again")
+    add(user, 300, "2026-04-03", "Bills", "Tea bill")
+    add(user, 7, "2026-05-01", "Food", "Tea in May")
+    add(user, 8, "2026-04-05", "Food", "Coffee")
+    add(other_user, 999, "2026-04-02", "Food", "Tea")
+
+    page = user.get("/expenses?period=last-month&q=tea&sort=highest").text
+    assert "3 expenses found, ₹450.00 in total" in page
+    assert breakdown(page) == {"Bills": "₹300.00", "Food": "₹150.00"}
+    bars = re.findall(r"<strong>₹([\d,.]+)</strong>", page)
+    assert len(bars) == 30 and sum(float(b.replace(",", "")) for b in bars) == 450
+    # Changing the dates keeps the search and the order.
+    link = re.search(r'href="([^"]+)">Last quarter', page)[1].replace("&amp;", "&")
+    assert "q=tea" in link and "sort=highest" in link and "period=last-quarter" in link
+    # Searching keeps the dates, custom ones too.
+    page = user.get("/expenses?period=custom&from=2026-04-01&to=2026-04-03&category=Food").text
+    form = re.search(r'<form class="card filter-form".*?</form>', page, re.S)[0]
+    for name, value in (("period", "custom"), ("from", "2026-04-01"), ("to", "2026-04-03")):
+        assert f'name="{name}" value="{value}"' in form
+    assert breakdown(page) == {"Food": "₹100.00"}

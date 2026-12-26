@@ -1,0 +1,73 @@
+{# The board in the landing page's hero, from month_board() in app.py. Users see
+   their own month; visitors see sample data, which must stay labelled. #}
+{% from "_macros.html" import doughnut_ring, icon %}
+
+{% macro percent(share) %}{{ "%.1f"|format(share) if share >= 0.05 else "<0.1" }}%{% endmacro %}
+
+{% macro trend(board) %}
+{% set then = board.previous_label %}
+{% if board.change is none %}
+<span class="dashboard__trend dashboard__trend--flat">Nothing spent {{ then }}</span>
+{% elif board.change|round(1) == 0 %}
+<span class="dashboard__trend dashboard__trend--flat">Same as {{ then }}</span>
+{% else %}
+<span class="dashboard__trend dashboard__trend--{{ "up" if board.change > 0 else "down" }}"><span aria-hidden="true">{{ "↑" if board.change > 0 else "↓" }}</span><span class="visually-hidden">{{ "Up" if board.change > 0 else "Down" }}</span> {{ "%.1f"|format(board.change|abs) }}% vs {{ then }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro board_card(board) %}
+<section class="dashboard__card" aria-label="{{ "Your spending this month" if g.user else "Dashboard preview with sample data" }}">
+    <div class="dashboard__header">
+        <p class="dashboard__label{% if not g.user %} dashboard__label--sample{% endif %}">{{ "Your spending" if g.user else "Dashboard Preview · Sample data" }}</p>
+        <h2 class="dashboard__month">{{ board.month.strftime("%B %Y") }}</h2>
+        <div class="dashboard__summary">
+            <p class="dashboard__total">{{ board.total|inr }}</p>
+            {{ trend(board) }}
+        </div>
+    </div>
+
+    <div class="dashboard__body">
+        <div class="dashboard__chart">
+            {{ doughnut_ring(board.slices) }}
+            {# Long amounts get smaller type so they stay inside the ring. #}
+            {% set amount = board.total|inr %}
+            <p class="dashboard__chart-label"><strong style="font-size: {{ [1.45, 14.5 / amount|length]|min|round(2) }}em">{{ amount }}</strong><span>Total spent</span></p>
+        </div>
+        {% if board.rows %}
+        <ul class="dashboard__list">
+            {% for row in board.rows %}
+            <li class="dashboard__row" style="--color: var(--series-{{ row.slot }})">
+                {{ icon(row.category) }}
+                <span class="dashboard__name">{{ row.category }}</span>
+                <span class="dashboard__amount">{{ row.total|inr }}</span>
+                <span class="dashboard__percent">{{ percent(row.share) }}</span>
+            </li>
+            {% endfor %}
+            {% if board.rest %}
+            <li class="dashboard__row dashboard__row--rest">
+                {{ icon("list") }}
+                <span class="dashboard__name">{{ board.rest.count }} more</span>
+                <span class="dashboard__amount">{{ board.rest.total|inr }}</span>
+                <span class="dashboard__percent">{{ percent(board.rest.share) }}</span>
+            </li>
+            {% endif %}
+        </ul>
+        {% else %}
+        <div class="dashboard__list dashboard__empty">
+            <strong>No expenses this month</strong>
+            <p>Add one and it will appear here with its share of your spending.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <p class="dashboard__links">
+        {% if g.user %}
+        <a href="{{ url_for('add_expense') }}">Add expense ›</a>
+        <a href="{{ url_for('insights') }}">See insights ›</a>
+        {% else %}
+        <a href="{{ url_for('register') }}">Get started ›</a>
+        <a href="{{ url_for('login') }}">Sign in ›</a>
+        {% endif %}
+    </p>
+</section>
+{% endmacro %}

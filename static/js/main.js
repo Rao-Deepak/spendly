@@ -49,18 +49,23 @@
         });
     });
 
-    // Expense filters: date fields only matter for a custom range
-    const period = document.getElementById("period");
-    if (period) {
-        const showDates = function () {
-            document.querySelectorAll(".custom-date").forEach(function (field) {
-                const custom = period.value === "custom";
-                field.hidden = !custom;
-                field.querySelector("input").disabled = !custom;
-                field.querySelector("input").required = custom;
-            });
+    // Custom dates: the browser won't submit an end date before the start date
+    const rangeForm = document.querySelector(".range-form");
+    if (rangeForm) {
+        const limitEnd = function () {
+            rangeForm.elements.to.min = rangeForm.elements.from.value;
         };
-        period.addEventListener("change", showDates);
-        showDates();
+        rangeForm.elements.from.addEventListener("change", limitEnd);
+        limitEnd();
     }
+
+    // The Back button can bring a page back with text or choices that were
+    // never applied. Return the filters to the ones the list is showing.
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+            document.querySelectorAll(".filter-form, .range-form").forEach(function (form) {
+                form.reset();
+            });
+        }
+    });
 })();

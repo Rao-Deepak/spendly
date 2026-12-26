@@ -39,13 +39,155 @@
 </div>
 {%- endmacro %}
 
-{# An expense's icon, description and category. #}
+{# What an expense is listed as. Ones from before titles existed have none. #}
+{% macro expense_name(expense) -%}
+{{ expense.title or expense.description or expense.category }}
+{%- endmacro %}
+
+{# An expense's icon, name and details. #}
 {% macro expense_summary(expense, meta) -%}
 <div class="entry">
     <span class="entry-icon">{{ icon(expense.category if expense.category in icons else "Other") }}</span>
     <div class="entry-text">
-        <div class="entry-title">{{ expense.description or expense.category }}</div>
-        <div class="entry-meta">{{ meta }}</div>
+        <div class="entry-title">{{ expense_name(expense) }}</div>
+        <div class="entry-meta">{{ meta }}{% if expense.title and expense.description %} · {{ expense.description }}{% endif %}</div>
     </div>
 </div>
+{%- endmacro %}
+
+{# A range as text: 1 May 2026 – 14 May 2026, or one date. #}
+{% macro date_range(start, end) -%}
+{{ start|nice_date }}{% if start != end %} – {{ end|nice_date }}{% endif %}
+{%- endmacro %}
+
+{# Links for every period and a form for custom dates. `keep` holds the query
+   parameters that a change of dates must not lose. Needs dashboard.css. #}
+{% macro date_filter(endpoint, periods, selected, keep={}, anchor=None) -%}
+{% if selected.error %}{{ alert(selected.error) }}{% endif %}
+<div class="filters">
+    <nav class="pills" aria-label="Date range">
+        {% for key, label in periods.items() %}
+        <a href="{{ url_for(endpoint, _anchor=anchor, period=key, **keep) }}"{% if selected.key == key %} aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    <form class="range-form" method="GET" action="{{ url_for(endpoint, _anchor=anchor) }}">
+        <input type="hidden" name="period" value="custom">
+        {% for name, value in keep.items() if value %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <label for="from">From</label>
+        <input type="date" id="from" name="from" class="form-input" aria-label="Start date" value="{{ request.args.get('from') or selected.start or '' }}" required>
+        <label for="to">to</label>
+        <input type="date" id="to" name="to" class="form-input" aria-label="End date" value="{{ request.args.get('to') or selected.end or '' }}" required>
+        <button type="submit" class="btn btn-secondary">Apply</button>
+    </form>
+</div>
+{%- endmacro %}
+
+{# Bars for (first day, total) rows, latest month first. Needs dashboard.css. #}
+{% macro month_bars(months) -%}
+{% set top = months|map(attribute=1)|max or 1 %}
+<ul class="hbars">
+    {% for day, total in months|reverse %}
+    <li class="hbar{% if not loop.first %} hbar--quiet{% endif %}">
+        <span class="hbar-label">{{ day.strftime("%b %Y") }}</span>
+        <span class="hbar-track"><span class="hbar-fill" style="width: {{ (100 * total / top)|round(2) }}%"></span></span>
+        <span class="hbar-value">{{ total|inr }}</span>
+    </li>
+    {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# The ring for the slices from doughnut() in app.py; empty without any. Needs dashboard.css. #}
+{% macro doughnut_ring(slices) -%}
+<svg class="ring" viewBox="0 0 150 150" aria-hidden="true">
+    <circle class="ring-track" cx="75" cy="75" r="62" fill="none" stroke-width="22"/>
+    <g fill="none" stroke-width="22" transform="rotate(-90 75 75)">
+        {% set gap = 0.6 if slices|length > 1 else 0 %}
+        {% for slice in slices %}
+        {% set length = [slice.share - gap, 0.2]|max %}
+        <circle cx="75" cy="75" r="62" pathLength="100" stroke="var(--series-{{ slice.slot }})" stroke-dasharray="{{ length|round(3) }} {{ (100 - length)|round(3) }}" stroke-dashoffset="{{ (-slice.offset)|round(3) }}"><title>{{ slice.category }}: {{ slice.total|inr }} ({{ slice.share|round(1) }}%)</title></circle>
+        {% endfor %}
+    </g>
+</svg>
+{%- endmacro %}
+
+{# Shares from doughnut() in app.py, with a legend. Needs dashboard.css. #}
+{% macro doughnut_chart(data) -%}
+<div class="doughnut">
+    <div class="doughnut-ring">
+        {{ doughnut_ring(data.slices) }}
+        <p class="doughnut-total"><strong>{{ data.total|inr }}</strong>Total</p>
+    </div>
+    <ul class="doughnut-legend">
+        {% for slice in data.slices %}
+        <li><span class="swatch" style="background: var(--series-{{ slice.slot }})"></span>{{ slice.category }}<span>{{ slice.share|round(1) }}%</span></li>
+        {% endfor %}
+    </ul>
+</div>
+{%- endmacro %}
+
+{# Columns for the buckets from chart() in app.py, with the same data as a table. Needs dashboard.css. #}
+{% macro column_chart(trend) -%}
+<div class="columns-chart" aria-hidden="true">
+    <div class="chart-plot">
+        {% for tick in trend.ticks %}
+        <div class="chart-tick" style="bottom: {{ (100 * tick / trend.top)|round(2) }}%"><span>{{ tick|inr_short }}</span></div>
+        {% endfor %}
+        <div class="chart-columns">
+            {% for bucket in trend.buckets %}
+            <div class="chart-column">
+                <div class="chart-bar" style="height: {{ (100 * bucket.total / trend.top)|round(2) }}%"></div>
+                <div class="chart-tip{% if loop.index0 < loop.length / 3 %} chart-tip--start{% elif loop.index0 >= 2 * loop.length / 3 %} chart-tip--end{% endif %}">
+                    <strong>{{ bucket.total|inr }}</strong>
+                    {{ bucket.start|nice_date }}{% if bucket.start != bucket.end %} – {{ bucket.end|nice_date }}{% endif %}
+                </div>
+                {% if loop.index0 % trend.label_every == 0 %}<span class="chart-label">{{ bucket.label }}</span>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+<details class="chart-table">
+    <summary>Show as a table</summary>
+    <table>
+        <thead><tr><th scope="col">Dates</th><th scope="col">Spent</th></tr></thead>
+        <tbody>
+            {% for bucket in trend.buckets if bucket.total %}
+            <tr>
+                <td>{{ bucket.start|nice_date }}{% if bucket.start != bucket.end %} – {{ bucket.end|nice_date }}{% endif %}</td>
+                <td>{{ bucket.total|inr }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</details>
+{%- endmacro %}
+
+{# Bars for (category, count, total) rows, largest first. Needs dashboard.css. #}
+{% macro category_bars(categories, total) -%}
+<ul class="hbars">
+    {% for row in categories %}
+    <li class="hbar">
+        <span class="hbar-label">{{ icon(row.category) }}{{ row.category }}</span>
+        <span class="hbar-track"><span class="hbar-fill" style="width: {{ (100 * row.total / categories[0].total)|round(2) }}%"></span></span>
+        <span class="hbar-value">{{ row.total|inr }}<small>{{ (100 * row.total / total)|round|int }}%</small></span>
+    </li>
+    {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# This month's spending against the budget, with a warning from 80%. Needs dashboard.css. #}
+{% macro budget_meter(budget, spent) -%}
+{% set left = budget - spent %}
+{% set used = 100 * spent / budget %}
+{% set state = "over" if left < 0 else "near" if used >= 80 else "ok" %}
+<p class="card-note">{{ spent|inr }} spent of {{ budget|inr }}</p>
+<div class="meter meter--{{ state }}" role="img" aria-label="{{ used|round|int }}% of the budget used">
+    <span style="width: {{ [used, 100]|min|round(2) }}%"></span>
+</div>
+<p class="budget-status budget-status--{{ state }}">
+    {% if state == "over" %}{{ icon("alert") }}{{ (-left)|inr }} over budget{% elif state == "near" %}{{ icon("alert") }}Only {{ left|inr }} left{% else %}{{ icon("check") }}{{ left|inr }} left{% endif %}
+    <span>{{ used|round|int }}% used</span>
+</p>
 {%- endmacro %}

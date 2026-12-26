@@ -19,10 +19,18 @@
         <form method="POST">
             {{ csrf_field() }}
             <div class="form-group">
+                <label for="title">Title</label>
+                <input type="text" id="title" name="title" class="form-input"
+                       placeholder="Lunch with a friend" value="{{ values.title }}"
+                       maxlength="{{ max_title }}" autocomplete="off"
+                       required{% if not expense_id %} autofocus{% endif %}{{ error_attributes("title") }}>
+                {{ field_error("title") }}
+            </div>
+            <div class="form-group">
                 <label for="amount">Amount (₹)</label>
                 <input type="text" inputmode="decimal" id="amount" name="amount" class="form-input form-input--large"
                        placeholder="0.00" value="{{ values.amount }}" autocomplete="off"
-                       required{% if not expense_id %} autofocus{% endif %}{{ error_attributes("amount") }}>
+                       required{{ error_attributes("amount") }}>
                 {{ field_error("amount") }}
             </div>
             <div class="form-row">
@@ -46,7 +54,7 @@
             <div class="form-group">
                 <label for="description">Description <span class="optional">(optional)</span></label>
                 <input type="text" id="description" name="description" class="form-input"
-                       placeholder="What was it for?" value="{{ values.description or '' }}"
+                       placeholder="Any other details" value="{{ values.description or '' }}"
                        maxlength="{{ max_description }}"{{ error_attributes("description") }}>
                 {{ field_error("description") }}
             </div>
@@ -56,6 +64,7 @@
             </div>
         </form>
     </div>
+    <p class="back-link"><a href="{{ url_for('dashboard') }}" class="text-link">‹ Back to dashboard</a></p>
 </div>
 
 {% endblock %}

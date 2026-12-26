@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/* Dashboard (loaded only by dashboard.html)                           */
+/* Dashboard, and the landing page's insights and budget sections      */
 /* ------------------------------------------------------------------ */
 
 .overview {
@@ -19,6 +19,72 @@
     gap: 1rem;
     margin-bottom: 1rem;
 }
+
+.split--even { grid-template-columns: 1fr 1fr; }
+.breakdown { margin-bottom: 1rem; }
+.recent { margin-bottom: 1rem; }
+
+/* Doughnut ------------------------------------------------------------ */
+
+/* One color per category, in the order of db.CATEGORIES: Food, Transport, Bills,
+   Health, Entertainment, Shopping, Other. This order keeps neighbors in the ring
+   apart for color-blind readers, so check it before changing any. */
+:root {
+    --series-1: light-dark(#f47230, #e76624);
+    --series-2: light-dark(#6a4ce2, #9887ef);
+    --series-3: light-dark(#008a17, #0aac23);
+    --series-4: light-dark(#257de0, #338ced);
+    --series-5: light-dark(#ee7fac, #e24d8b);
+    --series-6: light-dark(#f2a600, #d28e05);
+    --series-7: light-dark(#00b894, #00a888);
+}
+
+.doughnut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem 2rem;
+    margin-top: 1rem;
+}
+
+.doughnut-ring { position: relative; width: 190px; }
+.ring { display: block; width: 100%; }
+.ring-track { stroke: var(--border); }
+.ring-track:has(+ g circle) { display: none; }
+.ring g circle { transition: opacity 0.2s; }
+.ring g:hover circle:not(:hover) { opacity: 0.45; }
+
+.doughnut-total {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: 0.825rem;
+    pointer-events: none;
+}
+
+.doughnut-total strong { color: var(--ink); font-size: 1.05rem; }
+.doughnut-legend { flex: 1 1 11rem; display: grid; gap: 0.45rem; font-size: 0.9rem; list-style: none; }
+.doughnut-legend li { display: flex; align-items: center; gap: 0.55rem; }
+.doughnut-legend li span:last-child { margin-left: auto; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.swatch { width: 0.75rem; height: 0.75rem; border-radius: 3px; }
+
+/* Insights ------------------------------------------------------------- */
+
+.sample-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    border-color: var(--accent-2);
+}
+
+.sample-notice p { flex: 1 1 20rem; }
+.month-change { margin-top: 1rem; font-weight: 600; }
 
 /* Horizontal bars ---------------------------------------------------- */
 
@@ -65,6 +131,7 @@
 }
 
 .meter span { display: block; height: 100%; background: var(--chart); }
+.meter--near span { background: var(--accent-2); }
 .meter--over span { background: var(--danger-solid); }
 
 .budget-status {
@@ -76,8 +143,9 @@
 }
 
 .budget-status .icon { color: var(--accent); }
+.budget-status--near .icon { color: var(--accent-2); }
 .budget-status--over, .budget-status--over .icon { color: var(--danger); }
-.budget-status span { margin-left: auto; color: var(--ink-muted); font-size: 0.875rem; font-weight: 400; }
+.budget-status span { margin-left: auto; white-space: nowrap; color: var(--ink-muted); font-size: 0.875rem; font-weight: 400; }
 
 /* Date range --------------------------------------------------------- */
 
@@ -121,7 +189,7 @@
     margin-bottom: 1rem;
 }
 
-.range-total h3 { font-size: 0.9rem; font-weight: 500; color: var(--ink-muted); }
+.range-total :is(h2, h3) { font-size: 0.9rem; font-weight: 500; color: var(--ink-muted); }
 .range-total .card-note { margin: 0; }
 .hero-number { font-size: clamp(2rem, 7vw, 3rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 

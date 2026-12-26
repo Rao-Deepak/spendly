@@ -70,13 +70,42 @@ def test_login_and_logout(user):
     assert response.location == "/login"
     assert "You have been signed out." in user.get("/login").text
     for url in PRIVATE_PAGES:
-        assert user.get(url).location == "/login"
+        assert user.get(url).location == f"/login?next={url}"
     response = user.login("asha@example.com", "wrong password")
     assert response.status_code == 401
     assert "Invalid email or password." in response.text
     assert user.login("ASHA@example.com").location == "/dashboard"
     assert user.get("/dashboard").status_code == 200
     assert user.get("/login").location == "/dashboard"
+
+
+def test_signing_in_returns_to_the_wanted_page(user):
+    user.post("/logout")
+    url = "/expenses?period=last-month&category=Food"
+    login = user.get(url).location
+    page = user.get(login).text
+    assert f'name="next" value="{url.replace("&", "&amp;")}"' in page
+    # A failed attempt keeps it, and so does switching to the register page.
+    page = user.post("/login", email="asha@example.com", password="no", next=url).text
+    assert 'name="next"' in page and 'href="/register?next=/expenses' in page
+    response = user.post("/login", email="asha@example.com", password=PASSWORD, next=url)
+    assert response.location == url
+    assert user.get(login).location == url  # already signed in
+
+    response = Browser().post("/register", name="New", email="new@example.com",
+                              password=PASSWORD, confirm_password=PASSWORD, next="/insights")
+    assert response.location == "/insights"
+
+
+@pytest.mark.parametrize("target", [
+    "https://evil.com", "//evil.com", "/\\evil.com", "/\t/evil.com", "/\n//evil.com",
+    "javascript:alert(1)", "evil.com", "/ok\r\nX: y", "",
+])
+def test_signing_in_never_leaves_the_site(user, target):
+    user.post("/logout")
+    assert 'name="next"' not in user.client.get("/login", query_string={"next": target}).text
+    response = user.post("/login", email="asha@example.com", password=PASSWORD, next=target)
+    assert response.location == "/dashboard"
 
 
 def test_private_pages_are_not_cached(user):
@@ -145,7 +174,7 @@ def test_changing_password_ends_other_sessions(user):
 
     assert change().location == "/profile"
     assert user.get("/dashboard").status_code == 200
-    assert laptop.get("/dashboard").location == "/login"
+    assert laptop.get("/dashboard").location == "/login?next=/dashboard"
     assert Browser().login("asha@example.com").status_code == 401
     assert Browser().login("asha@example.com", new).location == "/dashboard"
 

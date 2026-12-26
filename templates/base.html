@@ -29,6 +29,7 @@
                 {% if g.user %}
                 {{ nav_link("dashboard", "Dashboard", "dashboard") }}
                 {{ nav_link("expenses", "Expenses", "list") }}
+                {{ nav_link("insights", "Insights", "chart") }}
                 {{ nav_link("profile", "Profile", "user") }}
                 <a href="{{ url_for('add_expense') }}" class="nav-cta">{{ icon("plus") }}Add expense</a>
                 <form method="POST" action="{{ url_for('logout') }}">

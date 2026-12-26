@@ -22,6 +22,7 @@
 
             <form method="POST" action="{{ url_for('register') }}">
                 {{ csrf_field() }}
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
                 <div class="form-group">
                     <label for="name">Full name</label>
                     <input type="text" id="name" name="name"
@@ -54,7 +55,7 @@
 
         <p class="auth-switch">
             Already have an account?
-            <a href="{{ url_for('login') }}">Sign in</a>
+            <a href="{{ url_for('login', next=next) }}">Sign in</a>
         </p>
 
     </div>

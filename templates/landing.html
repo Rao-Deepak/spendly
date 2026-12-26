@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon %}
+{% from "_landing_board.html" import board_card %}
 
 {% block title %}Spendly — Track Every Rupee{% endblock %}
 
 {% block head %}
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 {% endblock %}
 
@@ -41,25 +43,25 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
                 See how it works
             </button>
-            <ul class="landing-hero__benefits">
-                <li>
+            <ul class="landing-hero__benefits" id="features">
+                <li><a href="#track">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4.5 13.5H11L9.5 22 19.5 10H13Z"/></svg>
-                    <span>Track Expenses<br>Easily</span>
-                </li>
-                <li>
+                    <span>Track Expenses<br>Easily <b aria-hidden="true">›</b></span>
+                </a></li>
+                <li><a href="#insights">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="4.6" height="8" rx="1"/><rect x="9.7" y="8.5" width="4.6" height="12.5" rx="1"/><rect x="16.4" y="3" width="4.6" height="18" rx="1"/></svg>
-                    <span>Get Spending<br>Insights</span>
-                </li>
-                <li>
+                    <span>Get Spending<br>Insights <b aria-hidden="true">›</b></span>
+                </a></li>
+                <li><a href="#budget">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10.5A9 9 0 1 1 13.5 4"/><path d="M15.7 12.6A5 5 0 1 1 11.4 8.3"/><path d="m11 13 6.5-6.5M17.5 6.5V3.2L20.3 1v2.7H23l-2.2 2.8Z"/></g></svg>
-                    <span>Stay on<br>Budget</span>
-                </li>
+                    <span>Stay on<br>Budget <b aria-hidden="true">›</b></span>
+                </a></li>
             </ul>
         </div>
 
         <div class="landing-hero__visual">
-            <div class="dashboard" role="img" aria-label="Example dashboard for March 2026: ₹12,450 spent, down 12% on last month, split across bills, food, health and transport">
-                <svg class="dashboard__panel" viewBox="0 0 620 425" preserveAspectRatio="none">
+            <div class="dashboard">
+                <svg class="dashboard__panel" viewBox="0 0 620 425" preserveAspectRatio="none" aria-hidden="true">
                     <defs>
                         <linearGradient id="panel-green" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0" stop-color="#3f9a5d"/><stop offset="1" stop-color="#1f7440"/>
@@ -67,51 +69,11 @@
                     </defs>
                     <path d="M144 58 588 130 550 355 415 387 150 365Z" fill="url(#panel-green)" stroke="url(#panel-green)" stroke-width="56" stroke-linejoin="round"/>
                 </svg>
-                <svg class="dashboard__sparks" viewBox="0 0 50 44"><path d="M9 3 5 19M33 11 20 26M46 34 27 39"/></svg>
+                <svg class="dashboard__sparks" viewBox="0 0 50 44" aria-hidden="true"><path d="M9 3 5 19M33 11 20 26M46 34 27 39"/></svg>
 
-                <div class="dashboard__card">
-                    <div class="dashboard__header">
-                        <span class="dashboard__month">March 2026</span>
-                        <span class="dashboard__summary">
-                            <span class="dashboard__total">₹12,450</span>
-                            <span class="dashboard__trend">↓ 12% vs last month</span>
-                        </span>
-                    </div>
-                    <div class="dashboard__body">
-                        <div class="dashboard__chart">
-                            <!-- Each arc: dasharray = share of the four categories, dashoffset = minus the shares before it -->
-                            <svg viewBox="0 0 150 150">
-                                <g fill="none" stroke-width="25" transform="rotate(-90 75 75)">
-                                    <circle cx="75" cy="75" r="62" pathLength="100" stroke="#1c9a43" stroke-dasharray="38.2 61.8"/>
-                                    <circle cx="75" cy="75" r="62" pathLength="100" stroke="#fba524" stroke-dasharray="26.9 73.1" stroke-dashoffset="-39"/>
-                                    <circle cx="75" cy="75" r="62" pathLength="100" stroke="#4f9ff8" stroke-dasharray="16.9 83.1" stroke-dashoffset="-66.7"/>
-                                    <circle cx="75" cy="75" r="62" pathLength="100" stroke="#b783fb" stroke-dasharray="14.8 85.2" stroke-dashoffset="-84.4"/>
-                                </g>
-                            </svg>
-                            <span class="dashboard__chart-label"><strong>₹12,450</strong><span>Total Spent</span></span>
-                        </div>
-                        <div class="dashboard__list">
-                            <div class="dashboard__row dashboard__row--bills">
-                                <svg viewBox="0 0 24 24"><path d="M12 3 2.5 11.5H5V21h5v-6h4v6h5v-9.5h2.5Z"/></svg>
-                                <span>Bills</span><span>₹4,500</span><span>36%</span>
-                            </div>
-                            <div class="dashboard__row dashboard__row--food">
-                                <svg viewBox="0 0 24 24"><path d="M5 2h1.6v6H8V2h1.6v6H11V2h1.5v7.5a3 3 0 0 1-2.4 2.9V22H7.5v-9.6A3 3 0 0 1 5 9.5ZM19 2v20h-2.6v-7H14V8c0-3.5 2-6 5-6Z"/></svg>
-                                <span>Food</span><span>₹3,200</span><span>26%</span>
-                            </div>
-                            <div class="dashboard__row dashboard__row--health">
-                                <svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2 12.3 2 8.5A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 10 2.5C22 12.3 19 15.5 12 21Z"/></svg>
-                                <span>Health</span><span>₹2,050</span><span>16%</span>
-                            </div>
-                            <div class="dashboard__row dashboard__row--transport">
-                                <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3h10a3 3 0 0 1 3 3v11a2 2 0 0 1-1.5 1.9V21H16v-2H8v2H5.5v-2.1A2 2 0 0 1 4 17V6a3 3 0 0 1 3-3ZM6.5 6v6h11V6ZM8 14.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm8 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></svg>
-                                <span>Transport</span><span>₹1,800</span><span>14%</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {{ board_card(board) }}
 
-                <svg class="dashboard__plant" viewBox="0 0 130 140">
+                <svg class="dashboard__plant" viewBox="0 0 130 140" aria-hidden="true">
                     <defs>
                         <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc83f"/><stop offset="1" stop-color="#2f8f2c"/></linearGradient>
                         <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe5e0"/></linearGradient>
@@ -129,7 +91,7 @@
                     <ellipse cx="68" cy="85" rx="27" ry="4" fill="#5b4636"/>
                 </svg>
 
-                <svg class="dashboard__coins" viewBox="0 0 170 90">
+                <svg class="dashboard__coins" viewBox="0 0 170 90" aria-hidden="true">
                     <defs>
                         <linearGradient id="coin-side" x1="0" x2="1"><stop offset="0" stop-color="#f7b51d"/><stop offset=".45" stop-color="#ffd24a"/><stop offset="1" stop-color="#e2930c"/></linearGradient>
                         <g id="coin">
@@ -152,23 +114,28 @@
     </div>
 </section>
 
+{% include "_landing_features.html" %}
+
 <section class="features">
     <div class="features-inner">
-        <div class="feature-card">
-            <div class="feature-icon">{{ icon("plus") }}</div>
+        <a class="feature-card" href="{{ url_for('add_expense') }}">
+            <span class="feature-icon">{{ icon("plus") }}</span>
             <h2 class="feature-title">Log expenses instantly</h2>
-            <p class="feature-body">Add any expense in seconds. Category, amount, date, description — all in one simple form.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon">{{ icon("chart") }}</div>
+            <p class="feature-body">Add any expense in seconds. Title, amount, category, date, description — all in one simple form.</p>
+            <span class="feature-more">{{ "Add an expense" if g.user else "Sign in to add an expense" }} <b aria-hidden="true">›</b></span>
+        </a>
+        <a class="feature-card" href="{{ url_for('insights') }}">
+            <span class="feature-icon">{{ icon("chart") }}</span>
             <h2 class="feature-title">Understand your patterns</h2>
             <p class="feature-body">See exactly where your money goes with category breakdowns and monthly summaries.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon">{{ icon("calendar") }}</div>
+            <span class="feature-more">{{ "See your insights" if g.user else "See a sample" }} <b aria-hidden="true">›</b></span>
+        </a>
+        <a class="feature-card" href="{{ url_for('expenses', period='month') }}">
+            <span class="feature-icon">{{ icon("calendar") }}</span>
             <h2 class="feature-title">Filter by time period</h2>
             <p class="feature-body">View your spending by day, week, month, quarter or year, or choose your own dates.</p>
-        </div>
+            <span class="feature-more">{{ "Filter your expenses" if g.user else "Sign in to filter expenses" }} <b aria-hidden="true">›</b></span>
+        </a>
     </div>
 </section>
 

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import alert, expense_summary, icon %}
+{% from "_macros.html" import category_bars, column_chart, date_filter, expense_name, expense_summary, icon %}
 
 {% block title %}Expenses — Spendly{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/expenses.css') }}">
 {% endblock %}
 
@@ -20,12 +21,15 @@
         <a href="{{ url_for('add_expense') }}" class="btn btn-primary">{{ icon("plus") }}Add expense</a>
     </header>
 
-    {% if selected.error %}{{ alert(selected.error) }}{% endif %}
+    {{ date_filter("expenses", periods, selected, keep) }}
 
     <form class="card filter-form" method="GET" action="{{ url_for('expenses') }}">
+        {% for name in ("period", "from", "to") if query[name] %}
+        <input type="hidden" name="{{ name }}" value="{{ query[name] }}">
+        {% endfor %}
         <div class="filter-search">
             <label for="q">Search</label>
-            <input type="search" id="q" name="q" class="form-input" value="{{ query.q }}" placeholder="Description or category" maxlength="200">
+            <input type="search" id="q" name="q" class="form-input" value="{{ query.q or '' }}" placeholder="Search expenses..." maxlength="200" autocomplete="off">
         </div>
         <div>
             <label for="category">Category</label>
@@ -35,24 +39,6 @@
                 <option{% if name == query.category %} selected{% endif %}>{{ name }}</option>
                 {% endfor %}
             </select>
-        </div>
-        {% set period = "custom" if selected.error else selected.key %}
-        <div>
-            <label for="period">Dates</label>
-            <select id="period" name="period" class="form-input">
-                {% for key, label in periods.items() %}
-                <option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-                <option value="custom"{% if period == "custom" %} selected{% endif %}>Custom range</option>
-            </select>
-        </div>
-        <div class="custom-date">
-            <label for="from">From</label>
-            <input type="date" id="from" name="from" class="form-input" value="{{ request.args.get('from', '') }}">
-        </div>
-        <div class="custom-date">
-            <label for="to">To</label>
-            <input type="date" id="to" name="to" class="form-input" value="{{ request.args.get('to', '') }}">
         </div>
         <div>
             <label for="sort">Sort by</label>
@@ -69,6 +55,20 @@
     </form>
 
     {% if expenses %}
+    {% set has_trend = trend.buckets|length > 1 %}
+    <section class="{{ 'split' if has_trend else 'breakdown' }}" aria-label="Breakdown of these expenses">
+        {% if has_trend %}
+        <div class="card">
+            <h2 class="card-title">Spending trend</h2>
+            {{ column_chart(trend) }}
+        </div>
+        {% endif %}
+        <div class="card">
+            <h2 class="card-title">By category</h2>
+            {{ category_bars(breakdown, summary.total) }}
+        </div>
+    </section>
+
     <div class="card table-card">
         <table class="expense-table">
             <thead>
@@ -81,7 +81,7 @@
             </thead>
             <tbody>
                 {% for expense in expenses %}
-                {% set name = expense.description or expense.category %}
+                {% set name = expense_name(expense) %}
                 <tr>
                     <td class="cell-expense">{{ expense_summary(expense, expense.category) }}</td>
                     <td class="cell-date">{{ expense.date|nice_date }}</td>

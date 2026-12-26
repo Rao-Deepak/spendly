@@ -57,6 +57,10 @@ def test_overview_totals_respect_period_boundaries(spender):
     ("", "₹31.00", 5),
     ("?period=day", "₹1.00", 1),
     ("?period=week", "₹7.00", 3),
+    ("?period=yesterday", "₹2.00", 1),
+    ("?period=last-week", "₹8.00", 1),
+    ("?period=last-month", "₹96.00", 2),
+    ("?period=last-quarter", "₹384.00", 2),
     ("?period=quarter", "₹127.00", 7),
     ("?period=half", "₹511.00", 9),
     ("?period=year", "₹511.00", 9),
@@ -85,6 +89,12 @@ def test_comparison_uses_the_same_point_in_the_previous_period(spender):
     page = spender.get("/dashboard").text
     assert "1 Apr 2026 – 14 Apr 2026" in page
     assert re.search(r"₹64\.00\s*<small>₹33\.00 less now", page)
+
+
+def test_finished_periods_are_compared_with_the_whole_one_before(spender):
+    page = spender.get("/dashboard?period=last-month").text
+    assert "1 Mar 2026 – 31 Mar 2026" in page
+    assert re.search(r"₹128\.00\s*<small>₹32\.00 less in this period", page)
 
 
 def test_monthly_comparison_and_categories(spender):

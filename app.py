@@ -5,7 +5,8 @@ import os
 import re
 import secrets
 import sqlite3
-from datetime import date
+from collections import Counter
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from pathlib import Path
@@ -27,15 +28,18 @@ from werkzeug.security import check_password_hash
 
 from database import db
 from periods import (
+    FILTER_PERIODS,
     PERIODS,
     add_months,
     axis_ticks,
     bucket_totals,
+    locate,
     parse_date,
     period_range,
     previous_to_date,
     today,
 )
+from samples import sample_expenses
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -44,12 +48,16 @@ PRODUCTION = os.environ.get("APP_ENV") == "production"
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 MAX_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 254
+MAX_TITLE_LENGTH = 100
 MAX_DESCRIPTION_LENGTH = 200
 MAX_AMOUNT = Decimal("99999999.99")
 MAX_LOGIN_FAILURES = 5
 LOGIN_WINDOW_MINUTES = 15
 EXPENSES_PER_PAGE = 20
 THEMES = ("light", "dark")
+# A path on this site: one leading slash, and none of the characters that
+# browsers drop or turn into a slash ("//evil.com", "/\\evil.com").
+LOCAL_PATH = re.compile(r"/(?![/\\])[!-\[\]-~]*")
 
 # Lower this only for local testing, through .env. Production ignores less than 8.
 MIN_PASSWORD_LENGTH = int(os.environ.get("MIN_PASSWORD_LENGTH") or 8)
@@ -193,12 +201,23 @@ def show_error(error):
     return response
 
 
+def next_path():
+    """Return the page to open after signing in, or None.
+
+    Only paths on this site count, so a link can't send people elsewhere.
+    """
+    path = request.values.get("next", "")
+    return path if LOCAL_PATH.fullmatch(path) else None
+
+
 def login_required(view):
-    """Redirect to the login page unless a user is logged in."""
+    """Redirect to the login page, and back afterwards, unless logged in."""
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
-            return redirect(url_for("login"))
+            # A POST can't be repeated by a redirect, so only pages are remembered.
+            wanted = request.full_path.rstrip("?") if request.method == "GET" else None
+            return redirect(url_for("login", next=wanted))
         return view(*args, **kwargs)
 
     return wrapped
@@ -248,10 +267,14 @@ def read_expense_form():
     """
     values = {
         key: request.form.get(key, "").strip()
-        for key in ("amount", "category", "date", "description")
+        for key in ("title", "amount", "category", "date", "description")
     }
     errors = {}
 
+    if not values["title"]:
+        errors["title"] = "Enter a title."
+    elif len(values["title"]) > MAX_TITLE_LENGTH:
+        errors["title"] = f"Keep the title within {MAX_TITLE_LENGTH} characters."
     amount, error = parse_amount(values["amount"])
     if error:
         errors["amount"] = error
@@ -297,26 +320,152 @@ def read_date_range(default):
         else:
             error = "Choose both a start and an end date."
         key = default
-    elif key != "all" and key not in PERIODS:
+    elif key != "all" and key not in FILTER_PERIODS:
         key = default
 
     if key == "all":
         return dict(key=key, label="All time", start=None, end=None, error=error)
-    start, end = period_range(key, today())
-    return dict(key=key, label=PERIODS[key], start=start, end=end, error=error)
+    start, end = period_range(*locate(key, today()))
+    return dict(key=key, label=FILTER_PERIODS[key], start=start, end=end, error=error)
 
 
 def spent_between(user_id, start, end):
     return db.summarize_expenses(user_id, start.isoformat(), end.isoformat())["total"]
 
 
+def last_six_months(spent):
+    """Return (first day, total) for six months, given a spent(start, end)."""
+    months = [add_months(today(), i) for i in range(-5, 1)]
+    return [(day, spent(*period_range("month", day))) for day in months]
+
+
+def sample_rows(start, end):
+    """Return the visitors' made-up expenses in a range, newest first."""
+    # The samples count back from today, so any range sees the same expenses.
+    rows = [row for row in sample_expenses(start, today()) if row[0] <= end]
+    return sorted(rows, key=lambda row: row[0], reverse=True)
+
+
+def spending(user_id, start, end):
+    """Return ({date: total}, category rows) for a range.
+
+    With no user, the figures are made-up sample data instead.
+    """
+    if user_id is not None:
+        iso_range = (start.isoformat(), end.isoformat())
+        daily = {
+            date.fromisoformat(row["date"]): row["total"]
+            for row in db.get_daily_totals(user_id, *iso_range)
+        }
+        return daily, db.get_category_totals(user_id, *iso_range)
+    daily, totals = Counter(), Counter()
+    for day, category, amount in sample_rows(start, end):
+        daily[day] += amount
+        totals[category] += amount
+    return daily, [
+        {"category": category, "total": total}
+        for category, total in totals.most_common()
+    ]
+
+
 # ------------------------------------------------------------------ #
 # Public pages                                                        #
 # ------------------------------------------------------------------ #
 
+def spending_insights(user_id):
+    """Return daily, weekly and monthly views of a user's spending.
+
+    With no user, the views show made-up sample data instead.
+    """
+    now = today()
+    this_week = period_range("week", now)[0]
+    # The length of each range makes bucket_totals() use days, weeks and months.
+    ranges = [
+        ("Daily", "Today", "Yesterday", "Last 14 days", now - timedelta(days=13)),
+        ("Weekly", "This week", "Last week", "Last 8 weeks", this_week - timedelta(weeks=7)),
+        ("Monthly", "This month", "Last month", "Last 6 months", add_months(now, -5)),
+    ]
+    views = []
+    for name, current, previous, whole, start in ranges:
+        daily, categories = spending(user_id, start, now)
+        buckets = bucket_totals(daily, start, now)
+        total = sum(daily.values())
+        views.append({
+            "name": name,
+            "facts": [
+                (current, buckets[-1].total),
+                (previous, buckets[-2].total),
+                (whole, total),
+            ],
+            "total": total,
+            "trend": chart(buckets),
+            "categories": categories,
+        })
+    return views
+
+
+def month_board(user_id):
+    """Return this month's figures for the board in the landing page's hero.
+
+    With no user, it shows last month of the sample data, which is never thin
+    the way the first days of a month are.
+    """
+    day = today() if user_id else locate("last-month", today())[1]
+    start, end = period_range("month", day)
+    categories = spending(user_id, start, end)[1]
+    prev_start, prev_end = previous_to_date("month", day)
+    total = sum(row["total"] for row in categories)
+    previous = sum(spending(user_id, prev_start, prev_end)[0].values())
+
+    # "November", or "1–14 Nov" while the month is still going.
+    if prev_end == period_range("month", prev_start)[1]:
+        previous_label = f"{prev_start:%B}"
+    elif prev_end == prev_start:
+        previous_label = f"1 {prev_start:%b}"
+    else:
+        previous_label = f"1–{prev_end.day} {prev_start:%b}"
+
+    slices = doughnut(categories)["slices"]
+    rows = sorted(slices, key=lambda row: row["total"], reverse=True)
+    # There is room for five rows, so more than five end in a "3 more" row.
+    shown = rows if len(rows) <= 5 else rows[:4]
+    rest = rows[len(shown):]
+    return {
+        "month": start,
+        "total": total,
+        "previous": previous,
+        "previous_label": previous_label,
+        # No percentage without anything to compare with.
+        "change": 100 * (total - previous) / previous if previous else None,
+        "slices": slices,
+        "rows": shown,
+        "rest": {
+            "count": len(rest),
+            "total": sum(row["total"] for row in rest),
+            "share": sum(row["share"] for row in rest),
+        } if rest else None,
+    }
+
+
+def render_landing(budget_error=None, status=200):
+    user_id = g.user["id"] if g.user else None
+    board = month_board(user_id)
+    page = render_template(
+        "landing.html",
+        categories=db.CATEGORIES,
+        insights=spending_insights(user_id),
+        budget=db.get_budget(user_id) if user_id else None,
+        board=board,
+        month_spent=board["total"] if user_id else 0,
+        month=today().strftime("%B %Y"),
+        budget_error=budget_error,
+    )
+    return page, status
+
+
 @app.route("/")
 def landing():
-    return render_template("landing.html")
+    return render_landing()
 
 
 @app.route("/terms")
@@ -336,7 +485,9 @@ def privacy():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "GET":
-        return render_template("register.html", min_length=MIN_PASSWORD_LENGTH)
+        return render_template(
+            "register.html", min_length=MIN_PASSWORD_LENGTH, next=next_path()
+        )
 
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
@@ -352,6 +503,7 @@ def register():
             name=name,
             email=email,
             min_length=MIN_PASSWORD_LENGTH,
+            next=next_path(),
         )
         return page, status
 
@@ -380,27 +532,30 @@ def register():
         return fail(
             "This email is already registered.",
             409,
-            url_for("login"),
+            url_for("login", next=next_path()),
             "Please log in.",
         )
 
     log_in(user_id)
     flash("Your account is ready. Add your first expense to get started.")
-    return redirect(url_for("dashboard"))
+    return redirect(next_path() or url_for("dashboard"))
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
         if g.user:
-            return redirect(url_for("dashboard"))
-        return render_template("login.html")
+            return redirect(next_path() or url_for("dashboard"))
+        return render_template("login.html", next=next_path())
 
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
 
     def fail(error, status):
-        return render_template("login.html", error=error, email=email), status
+        page = render_template(
+            "login.html", error=error, email=email, next=next_path()
+        )
+        return page, status
 
     if not (email and password):
         return fail("Email and password are required.", 400)
@@ -420,7 +575,7 @@ def login():
 
     db.clear_failed_logins(*attempt)
     log_in(user["id"])
-    return redirect(url_for("dashboard"))
+    return redirect(next_path() or url_for("dashboard"))
 
 
 @app.route("/logout", methods=["POST"])
@@ -485,17 +640,22 @@ def update_password():
 @app.route("/profile/budget", methods=["POST"])
 @login_required
 def update_budget():
+    """Save the budget form, which is on both the profile and landing pages."""
+    on_landing = request.form.get("page") == "landing"
+    done = url_for("landing", _anchor="budget") if on_landing else url_for("profile")
     text = request.form.get("monthly_budget", "").strip()
     if not text:
         db.set_budget(g.user["id"], None)
         flash("Your monthly budget has been removed.")
-        return redirect(url_for("profile"))
+        return redirect(done)
     amount, error = parse_amount(text)
     if error:
+        if on_landing:
+            return render_landing(error, 400)
         return render_profile("budget", error, 400)
     db.set_budget(g.user["id"], amount)
     flash("Your monthly budget has been saved.")
-    return redirect(url_for("profile"))
+    return redirect(done)
 
 
 # ------------------------------------------------------------------ #
@@ -513,6 +673,27 @@ def chart(buckets):
     }
 
 
+def doughnut(categories):
+    """Return what the doughnut macro needs to draw some category rows.
+
+    Slices keep the order of db.CATEGORIES, not their size, so a category has
+    the same color and neighbors whatever the dates.
+    """
+    total = sum(row["total"] for row in categories)
+    slices, offset = [], 0
+    for row in sorted(categories, key=lambda row: db.CATEGORIES.index(row["category"])):
+        share = 100 * row["total"] / total
+        slices.append({
+            "category": row["category"],
+            "slot": db.CATEGORIES.index(row["category"]) + 1,
+            "total": row["total"],
+            "share": share,
+            "offset": offset,
+        })
+        offset += share
+    return {"slices": slices, "total": total}
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -528,11 +709,7 @@ def dashboard():
     budget = db.get_budget(user_id)
     month_spent = spent_between(user_id, month_start, month_end)
 
-    six_months_start = add_months(now, -5)
-    months = [
-        (day, spent_between(user_id, *period_range("month", day)))
-        for day in (add_months(six_months_start, i) for i in range(6))
-    ]
+    months = last_six_months(lambda *days: spent_between(user_id, *days))
 
     # Everything else follows the selected range.
     selected = read_date_range(default="month")
@@ -544,13 +721,10 @@ def dashboard():
     iso_range = (start.isoformat(), end.isoformat())
 
     summary = db.summarize_expenses(user_id, *iso_range)
-    daily = {
-        date.fromisoformat(row["date"]): row["total"]
-        for row in db.get_daily_totals(user_id, *iso_range)
-    }
+    daily, categories = spending(user_id, start, end)
     comparison = None
-    if selected["key"] in PERIODS:
-        prev_start, prev_end = previous_to_date(selected["key"], now)
+    if selected["key"] in FILTER_PERIODS:
+        prev_start, prev_end = previous_to_date(*locate(selected["key"], now))
         comparison = {
             "start": prev_start,
             "end": prev_end,
@@ -565,15 +739,81 @@ def dashboard():
         budget=budget,
         month_spent=month_spent,
         months=months,
-        months_top=max(total for _, total in months) or 1,
-        periods={**PERIODS, "all": "All time"},
+        periods={**FILTER_PERIODS, "all": "All time"},
         selected=selected,
         summary=summary,
         daily_average=summary["total"] / days,
         comparison=comparison,
-        categories=db.get_category_totals(user_id, *iso_range),
+        categories=categories,
         trend=chart(bucket_totals(daily, start, end)),
         transactions=db.get_expenses(user_id, *iso_range, limit=6),
+    )
+
+
+# ------------------------------------------------------------------ #
+# Insights                                                            #
+# ------------------------------------------------------------------ #
+
+@app.route("/insights")
+def insights():
+    """Analyze the user's spending, or show visitors how it looks on samples."""
+    user_id = g.user["id"] if g.user else None
+    now = today()
+
+    def spent(start, end):
+        return sum(spending(user_id, start, end)[0].values())
+
+    selected = read_date_range(default="month")
+    if selected["key"] == "all":
+        first = db.get_expenses(user_id, sort="oldest", limit=1) if user_id else []
+        selected["start"] = parse_date(first[0]["date"]) if first else add_months(now, -11)
+        selected["end"] = now
+    start, end = selected["start"], selected["end"]
+
+    daily, categories = spending(user_id, start, end)
+    total = sum(daily.values())
+    if user_id:
+        recent = db.get_expenses(user_id, start.isoformat(), end.isoformat(), limit=6)
+        count = db.summarize_expenses(user_id, start.isoformat(), end.isoformat())["count"]
+    else:
+        rows = sample_rows(start, end)
+        count = len(rows)
+        recent = [
+            {"date": day.isoformat(), "category": category, "amount": amount}
+            for day, category, amount in rows[:6]
+        ]
+
+    # Leave out days that haven't happened yet, and keep long ranges readable by
+    # showing their latest days and weeks.
+    last = min(end, now) if start <= now else end
+    trends = [
+        (title, chart(bucket_totals(daily, max(start, earliest), last, unit)),
+         max(start, earliest), last, earliest > start)
+        for title, unit, earliest in (
+            ("Daily trend", "day", last - timedelta(days=30)),
+            ("Weekly trend", "week",
+             period_range("week", last)[0] - timedelta(weeks=25)),
+        )
+    ]
+
+    month_start = period_range("month", now)[0]
+    prev_start, prev_end = previous_to_date("month", now)
+    month_total, prev_total = spent(month_start, now), spent(prev_start, prev_end)
+
+    return render_template(
+        "insights.html",
+        periods={**FILTER_PERIODS, "all": "All time"},
+        selected=selected,
+        total=total,
+        count=count,
+        daily_average=total / ((last - start).days + 1),
+        categories=categories,
+        doughnut=doughnut(categories),
+        trends=trends,
+        recent=recent,
+        months=last_six_months(spent),
+        month={"start": month_start, "end": now, "total": month_total},
+        previous={"start": prev_start, "end": prev_end, "total": prev_total},
     )
 
 
@@ -601,10 +841,21 @@ def expenses():
     }
     summary = db.summarize_expenses(g.user["id"], **matching)
     pages = max(math.ceil(summary["count"] / EXPENSES_PER_PAGE), 1)
+    # The breakdown and chart cover every matching expense, not just this page.
+    daily = {
+        date.fromisoformat(row["date"]): row["total"]
+        for row in db.get_daily_totals(g.user["id"], **matching)
+    }
+    trend = None
+    if daily:
+        trend = chart(bucket_totals(
+            daily, selected["start"] or min(daily), selected["end"] or max(daily)
+        ))
     page = min(max(request.args.get("page", 1, type=int), 1), pages)
 
-    # Query parameters that keep the current view when changing page.
-    query = {"q": search, "category": category, "period": selected["key"], "sort": sort}
+    # Query parameters that keep the current view when changing dates or page.
+    keep = {"q": search or None, "category": category, "sort": sort}
+    query = {**keep, "period": selected["key"]}
     if selected["key"] == "custom":
         query.update({"from": matching["start"], "to": matching["end"]})
 
@@ -618,11 +869,14 @@ def expenses():
             offset=(page - 1) * EXPENSES_PER_PAGE,
         ),
         summary=summary,
+        breakdown=db.get_category_totals(g.user["id"], **matching),
+        trend=trend,
         page=page,
         pages=pages,
+        keep=keep,
         query=query,
         selected=selected,
-        periods={"all": "All time", **PERIODS},
+        periods={"all": "All time", **FILTER_PERIODS},
         categories=db.CATEGORIES,
         filtered=bool(search or category or selected["key"] != "all"),
     )
@@ -636,6 +890,7 @@ def render_expense_form(values, errors, expense_id=None):
         expense_id=expense_id,
         categories=db.CATEGORIES,
         max_date=today().isoformat(),
+        max_title=MAX_TITLE_LENGTH,
         max_description=MAX_DESCRIPTION_LENGTH,
     )
     return page, 400 if errors else 200
@@ -669,7 +924,13 @@ def add_expense():
 def edit_expense(id):
     expense = get_own_expense(id)
     if request.method == "GET":
-        values = {**expense, "amount": f"{expense['amount']:.2f}"}
+        # Expenses from before titles existed start with the name they are listed by.
+        title = expense["title"] or expense["description"] or expense["category"]
+        values = {
+            **expense,
+            "amount": f"{expense['amount']:.2f}",
+            "title": title[:MAX_TITLE_LENGTH],
+        }
         return render_expense_form(values, {}, id)
     values, errors = read_expense_form()
     if errors:
