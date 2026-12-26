@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<section class="dashboard">
+    <h1 class="dashboard-title">Welcome, {{ g.user.name }}</h1>
+    <p class="dashboard-subtitle">{{ g.user.email }}</p>
+
+    <div class="dashboard-stats">
+        <div class="dashboard-card">
+            <span class="dashboard-label">Total spent</span>
+            <strong class="dashboard-value">₹{{ "{:,.2f}".format(total) }}</strong>
+        </div>
+        <div class="dashboard-card">
+            <span class="dashboard-label">Expenses</span>
+            <strong class="dashboard-value">{{ expenses|length }}</strong>
+        </div>
+    </div>
+
+    <div class="dashboard-card">
+        <h2 class="dashboard-heading">Your expenses</h2>
+        {% if expenses %}
+        <ul class="expense-list">
+            {% for expense in expenses %}
+            <li class="expense-item">
+                <div>
+                    <div class="expense-name">{{ expense.description or expense.category }}</div>
+                    <div class="expense-meta">{{ expense.category }} · {{ expense.date }}</div>
+                </div>
+                <span class="expense-amount">₹{{ "{:,.2f}".format(expense.amount) }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="dashboard-subtitle">No expenses yet.</p>
+        {% endif %}
+    </div>
+</section>
+
+{% endblock %}

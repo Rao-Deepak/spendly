@@ -1,0 +1,79 @@
+.dashboard {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+}
+
+.dashboard-title {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-subtitle {
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+}
+
+.dashboard-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 2rem 0 1rem;
+}
+
+.dashboard-card {
+    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.5rem;
+}
+
+.dashboard-label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+}
+
+.dashboard-value { font-size: 1.5rem; }
+
+.dashboard-heading {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.expense-list { list-style: none; }
+
+.expense-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border-soft);
+}
+
+.expense-item:first-child { border-top: none; }
+
+.expense-name { font-weight: 500; }
+
+.expense-meta {
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+}
+
+.expense-amount {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .dashboard { padding: 2rem 1rem; }
+    .dashboard-card { padding: 1rem; }
+    .dashboard-value { font-size: 1.2rem; }
+}

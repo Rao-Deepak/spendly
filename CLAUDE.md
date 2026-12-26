@@ -21,11 +21,11 @@ pytest and pytest-flask are installed, but there are no tests yet. pytest-flask'
 
 ## Architecture
 
-**Routes** all live in `app.py`. The page routes (`/`, `/register`, `/login`, `/terms`, `/privacy`) only render templates. `/logout`, `/profile` and `/expenses/...` are placeholders that return a "coming in Step N" string.
+**Routes** all live in `app.py`. `/`, `/terms` and `/privacy` only render templates. `/profile` and `/expenses/...` require login but are placeholders that return a "coming in Step N" string.
 
-**Not implemented yet:**
-- `database/db.py` contains only comments specifying `get_db()` (SQLite connection with row factory and foreign keys enabled), `init_db()` (`CREATE TABLE IF NOT EXISTS`) and `seed_db()`. The database file is expected to be `expense_tracker.db`, which is gitignored.
-- The login and register forms already POST and their templates display an `error` variable, but both routes accept GET only, so submitting returns 405. There are no sessions, and no `secret_key` is set.
+**Authentication** uses Flask sessions holding only `user_id`. `/register` and `/login` accept GET and POST, then redirect to `/dashboard`; `/logout` clears the session. A `before_request` hook sets `g.user` (a user row or `None`), which templates can also read. Put `@login_required` below `@app.route` on every page that needs a user. Emails are stored in lowercase. `SECRET_KEY` comes from the environment or a gitignored `.env` (see `.env.example`); without it the app uses a temporary key and logins end on restart. The minimum password length is 8 unless `MIN_PASSWORD_LENGTH` is set; a lower value is for local testing only.
+
+**Database** access lives in `database/db.py` (SQLite, `expense_tracker.db`, gitignored). `get_db()` returns a connection that the caller must close; use `with closing(get_db()) as conn, conn:` for writes. `init_db()` and `seed_db()` run when `app.py` is imported.
 
 **Templates** extend `templates/base.html`, which holds the shared navbar, footer, fonts and `style.css`/`main.js`. Its blocks are `title`, `head` (page-specific CSS), `content` and `scripts` (page-specific JS).
 
