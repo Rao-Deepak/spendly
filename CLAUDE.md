@@ -45,4 +45,4 @@ Tests live in `tests/`. `conftest.py` points `database.db.DB_PATH` at a temporar
 - `dashboard.css`, `expenses.css` and `landing.css` are loaded only by the pages that need them. The landing hero has its own palette (`--hero-*`) and the Inter font.
 - Charts are rendered by the server as HTML and CSS bars and an SVG doughnut; there is no chart library. Doughnut colors belong to a category's position in `db.CATEGORIES`.
 
-The landing page's video URL (`data-video-url` in `landing.html`) is still a placeholder, and the privacy page shows a contact email only when `CONTACT_EMAIL` is set.
+"See how it works" plays `static/video/spendly-walkthrough.mp4`, a recording of the real app with made-up data. It shows the screens as they were on 27 December 2026, so record it again after big UI changes, never with real accounts. The privacy page shows a contact email only when `CONTACT_EMAIL` is set.

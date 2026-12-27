@@ -147,12 +147,18 @@
     </div>
 </section>
 
-<!-- To change the video, replace VIDEO_ID in https://www.youtube.com/embed/VIDEO_ID (use the /embed/ form, not /watch?v=) -->
-<dialog class="video-modal" id="video-modal" aria-label="See how Spendly works"
-        data-video-url="https://www.youtube.com/embed/M7lc1UVf-VE">
+<dialog class="video-modal" id="video-modal" aria-labelledby="video-title">
     <div class="video-modal__content">
-        <button type="button" class="video-modal__close" id="video-close" aria-label="Close video">&times;</button>
-        <div class="video-modal__player" id="video-player"></div>
+        <header class="video-modal__header">
+            <h2 id="video-title">See how Spendly works</h2>
+            <button type="button" class="video-modal__close" id="video-close" aria-label="Close video">&times;</button>
+        </header>
+        <video class="video-modal__player" id="video-player" controls playsinline preload="none" width="1920" height="1080"
+               aria-label="Walkthrough of Spendly with on-screen captions and background music"
+               poster="{{ url_for('static', filename='video/spendly-walkthrough.jpg') }}">
+            <source src="{{ url_for('static', filename='video/spendly-walkthrough.mp4') }}" type="video/mp4">
+            Your browser can't play this video.
+        </video>
     </div>
 </dialog>
 

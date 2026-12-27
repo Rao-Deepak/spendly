@@ -44,11 +44,11 @@ The reference document for the Spendly project: what it is, how it works, what i
 | Frontend | HTML, plain CSS and vanilla JavaScript. No framework, chart library or build step. |
 | Configuration | `python-dotenv` 1.2.4 |
 | Tests | `pytest` 8.3.5. `pytest-flask` 1.3.0 is installed, but the tests don't use its features directly. |
-| External services | Google Fonts on every page, and YouTube only when the landing page video is opened |
+| External services | Google Fonts on every page |
 
 ### Status at a glance
 
-- The core application works, and 138 automated tests pass.
+- The core application works, and 139 automated tests pass.
 - It runs as a **local development app**. It has not been deployed, and some deployment pieces are missing (section 11B).
 - The complete app is on the branch `feature/complete-app`, **not yet merged into `main`** (section 9).
 
@@ -68,6 +68,7 @@ expense-tracker/            <- project root (inside an outer folder that is also
 ├── static/
 │   ├── css/                style, dashboard, expenses and landing styles
 │   ├── js/                 main.js and landing.js
+│   ├── video/              Walkthrough video and its cover image
 │   └── favicon.svg
 ├── tests/                  Automated tests
 ├── .claude/
@@ -384,7 +385,7 @@ The categories are fixed: Food, Transport, Bills, Health, Entertainment, Shoppin
 | **Finance board** | Signed-in users see their own month. Visitors see "Dashboard Preview · Sample data". | Hero on `/` | `_landing_board.html` | `expenses` | Working | `test_landing_board.py` |
 | **Hero sections** | Track, Insights and Budget sections | `/#track`, `/#insights`, `/#budget` | `_landing_features.html` | `expenses`, `budgets` | Working | `test_landing.py` |
 | **Practice list** | Try adding, editing and deleting. Lives only in the page and saves nothing. | Inside `/#track` | `_landing_features.html` | None | Working by design; **its JavaScript has no automated test** | Markup only, `test_landing.py` |
-| **"See how it works" video** | Opens a YouTube video in a dialog | Hero on `/` | `landing.html` | None | **Partial: the video is a placeholder** | Not tested |
+| **"See how it works" video** | Plays an 83-second captioned walkthrough of the real app, with made-up data, in a dialog | Hero on `/` | `landing.html` | None | Working | Page and file in `test_landing.py`; playback checked in Edge |
 | **Light and dark mode** | Follows the device until the user picks one; remembered in a cookie | Sun/moon button | `base.html` | None | Working | Cookie handling in `test_auth.py`; the button itself isn't automated |
 
 ---
@@ -738,6 +739,7 @@ The login security spec leaves out password reset, two-factor login and server-s
 - **In tests, `user` and `browser` are the same browser.** Once a test uses `user`, `browser` is signed in too. Create a separate `Browser()` to act as a visitor.
 - **Don't adjust percentages to total exactly 100.** An early version of the board did, and one category disagreed with the Insights page.
 - **Check phone layouts by eye.** Tests passed while text overlapped on the finance board.
+- **The walkthrough video is a snapshot.** It shows the screens as they were on 27 December 2026. Record it again after big UI changes, with a throwaway database and a made-up account.
 - **Compare figures with separate SQL**, not with the same functions that produced them.
 
 ---
@@ -746,7 +748,7 @@ The login security spec leaves out password reset, two-factor login and server-s
 
 ### A. Completed and verified
 
-**Verified by automated tests** (138 passing on 27 December 2026):
+**Verified by automated tests** (139 passing on 27 December 2026):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -755,7 +757,7 @@ The login security spec leaves out password reset, two-factor login and server-s
 | `tests/test_dashboard.py` | 25 | Period boundaries, totals, comparisons, budget, chart grouping |
 | `tests/test_insights.py` | 15 | Feature cards, analytics, every period, samples |
 | `tests/test_landing_board.py` | 12 | Board figures, edits and deletes, empty states, privacy |
-| `tests/test_landing.py` | 8 | Hero sections and the landing page budget |
+| `tests/test_landing.py` | 9 | Hero sections, the landing page budget and the walkthrough video |
 
 **Also checked in Chrome** on 27 December 2026, using a copy of the database:
 
@@ -772,7 +774,6 @@ Registration, profile changes, password changes and the budget forms were **not*
 
 | Item | Detail |
 |---|---|
-| Landing page video | `data-video-url` in `landing.html` is a placeholder, not a Spendly video |
 | Deployment | Production settings exist, but there is no production web server, hosting setup or automatic backup. `python app.py` always starts Flask's development server. |
 | Browser JavaScript | `main.js` and `landing.js` have no automated tests |
 
@@ -799,7 +800,7 @@ This order is a **recommendation** based on the state above, not a list the owne
 | Order | Work | Depends on | Why here |
 |---|---|---|---|
 | 1 | Review and merge `feature/complete-app` into `main` | Nothing | Makes `main` a safe starting point |
-| 2 | Small fixes: keep filters after edit and delete, update the privacy policy, replace or remove the video | 1 | Quick improvements to finished features |
+| 2 | Small fixes: keep filters after edit and delete, update the privacy policy | 1 | Quick improvements to finished features |
 | 3 | Run the tests automatically on GitHub | 1 | Catches mistakes in every later step |
 | 4 | Deployment: production server, HTTPS, `ProxyFix`, backups | 1, 3 | Needed before real users |
 | 5 | Email sending, then password reset and email verification | 4 | Both need email |

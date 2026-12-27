@@ -182,7 +182,6 @@ def add_security_headers(response):
         "default-src 'self'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src https://fonts.gstatic.com; "
-        "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
         "object-src 'none'; base-uri 'none'; form-action 'self'; "
         "frame-ancestors 'self'"
     )
